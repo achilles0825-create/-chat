@@ -1850,6 +1850,24 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 img.src = data.url;
                 img.onclick = () => window.open(data.url, '_blank');
                 bubble.appendChild(img);
+                const dl = document.createElement('button');
+                dl.textContent = '⬇ 下載圖片';
+                dl.style.cssText = 'border:0;background:rgba(0,0,0,.18);border-radius:10px;padding:5px 12px;cursor:pointer;font-size:14px;align-self:flex-start';
+                dl.onclick = async (e) => {
+                    e.stopPropagation();
+                    const name = data.fileName || 'image.jpg';
+                    try {
+                        const blob = await (await fetch(data.url)).blob();
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob); a.download = name;
+                        document.body.appendChild(a); a.click(); a.remove();
+                        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                    } catch (err) {
+                        window.open(data.url, '_blank');
+                        toast('已在新分頁開啟，請右鍵或長按另存圖片');
+                    }
+                };
+                bubble.appendChild(dl);
             } else if (data.type === 'video') {
                 const video = document.createElement('video');
                 video.src = data.url; video.controls = true;
