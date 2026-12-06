@@ -1850,24 +1850,6 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 img.src = data.url;
                 img.onclick = () => window.open(data.url, '_blank');
                 bubble.appendChild(img);
-                const dl = document.createElement('button');
-                dl.textContent = '⬇ 下載圖片';
-                dl.style.cssText = 'border:0;background:rgba(0,0,0,.18);border-radius:10px;padding:5px 12px;cursor:pointer;font-size:14px;align-self:flex-start';
-                dl.onclick = async (e) => {
-                    e.stopPropagation();
-                    const name = data.fileName || 'image.jpg';
-                    try {
-                        const blob = await (await fetch(data.url)).blob();
-                        const a = document.createElement('a');
-                        a.href = URL.createObjectURL(blob); a.download = name;
-                        document.body.appendChild(a); a.click(); a.remove();
-                        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-                    } catch (err) {
-                        window.open(data.url, '_blank');
-                        toast('已在新分頁開啟，請右鍵或長按另存圖片');
-                    }
-                };
-                bubble.appendChild(dl);
             } else if (data.type === 'video') {
                 const video = document.createElement('video');
                 video.src = data.url; video.controls = true;
@@ -3460,4 +3442,35 @@ aButton.onclick=()=>{if(!isAdmin||!myUid)return;aClose();aOverlay.style.display=
         window.addEventListener('beforeunload', () => { G.dirty = true; sSave(); });
     </script>
 
+<script>
+/* 圖片下載按鈕：只看畫面上的圖片，不依賴原本程式 */
+(function () {
+  function addBtn(img) {
+    if (!img.closest('.bubble') || img.dataset.dl) return;
+    img.dataset.dl = '1';
+    const b = document.createElement('button');
+    b.textContent = '⬇ 下載圖片';
+    b.style.cssText = 'border:0;background:rgba(0,0,0,.18);border-radius:10px;padding:5px 12px;cursor:pointer;font-size:14px;align-self:flex-start';
+    b.onclick = async function (e) {
+      e.stopPropagation();
+      const src = img.currentSrc || img.src;
+      try {
+        const blob = await (await fetch(src)).blob();
+        const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'image_' + Date.now() + '.' + ext;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      } catch (err) {
+        window.open(src, '_blank');
+        if (window.toast) toast('已在新分頁開啟，請右鍵或長按另存圖片');
+      }
+    };
+    img.after(b);
+  }
+  function scan() { document.querySelectorAll('.bubble img').forEach(addBtn); }
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  scan();
+})();
+</script>
 </body></html>
