@@ -1736,13 +1736,6 @@ body.dark .sidebar-section{color:#d5ddec!important}
         sendBtn.addEventListener('click', sendMessage);
         messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-        function sendMessageOld() {
-            const text = messageInput.value.trim();
-            if (!text || !myUid || !currentChat) return;
-            push(ref(db, `chats/${currentChat.id}/messages`), {
-                type: 'text', text: text, senderId: myUid, senderName: myNickname, timestamp: serverTimestamp()
-            }).then(() => { messageInput.value = ''; }).catch(console.error);
-        }
 
         fileBtn.addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', async (e) => {
