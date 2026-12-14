@@ -1,0 +1,162 @@
+### 新增虛擬賭場（輪盤，使用槍戰金幣）並修正離開頁面時的存檔
+<<<<<<< FIND
+window.addEventListener('beforeunload', () => { G.dirty = true; sSave(); });
+=======
+// ===== 🎰 虛擬賭場（只用遊戲金幣，不能換錢）=====
+(() => {
+  const NUMS = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+  const REDS = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
+  const N = 37, STEP = 360 / N, MAXBET = 1000;
+  const colorOf = n => n === 0 ? 'green' : REDS.includes(n) ? 'red' : 'black';
+  const FILL = { red: '#c8272d', black: '#1a1a1a', green: '#12803c' };
+  const NM = { red: '紅', black: '黑', green: '綠' };
+
+  const css = document.createElement('style');
+  css.textContent = `
+  #cz{display:none;flex-direction:column;position:fixed;inset:0;height:100dvh;z-index:17;background:#12100d;color:#f3ecd9}
+  #cz .cz-body{flex:1;overflow:auto;padding:14px;text-align:center}
+  #cz .cz-in{max-width:420px;margin:0 auto}
+  #cz .cz-stage{position:relative;width:min(300px,80vw);margin:18px auto 8px}
+  #cz .cz-ptr{position:absolute;left:50%;top:-12px;transform:translateX(-50%);border:11px solid transparent;border-top:20px solid #d9b04a;z-index:2}
+  #cz-wheel{width:100%;display:block;transition:transform 4s cubic-bezier(.12,.65,.15,1)}
+  #cz-res{min-height:56px;font-size:19px;margin:12px 0;line-height:1.5}
+  #cz .cz-panel{background:#17261c;border-radius:14px;padding:14px}
+  #cz .cz-ch{display:flex;gap:8px}
+  #cz .cz-ch label{flex:1;cursor:pointer}
+  #cz .cz-ch input{position:absolute;opacity:0}
+  #cz .cz-ch span{display:block;padding:12px 4px;border-radius:10px;border:2px solid transparent;font-weight:700;font-size:15px;color:#fff}
+  #cz .cz-ch small{display:block;font-weight:400;font-size:12px;opacity:.85}
+  #cz .cz-ch input:checked+span{border-color:#d9b04a;box-shadow:0 0 0 2px #d9b04a}
+  #cz .cz-r span{background:#c8272d}#cz .cz-b span{background:#1a1a1a;border-color:#444}#cz .cz-g span{background:#12803c}
+  #cz .cz-row{display:flex;gap:8px;margin-top:12px}
+  #cz input[type=number]{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid #444;background:#0d0d0b;color:#f3ecd9;font-size:16px}
+  #cz .cz-btn{padding:12px 14px;border:0;border-radius:10px;background:#3a342a;color:#f3ecd9;font-size:15px;font-weight:700;cursor:pointer}
+  #cz .cz-go{width:100%;margin-top:12px;background:#d9b04a;color:#1a1405;font-size:17px}
+  #cz .cz-btn:disabled{opacity:.5;cursor:not-allowed}
+  #cz-hist{max-height:150px;overflow:auto;text-align:left;font-size:14px;color:#a79f8b;margin-top:12px}
+  #cz-hist div{padding:5px 2px;border-bottom:1px solid #2a2620}
+  #cz .cz-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:1px solid #666}
+  #cz .cz-note{font-size:12px;color:#a79f8b;margin-top:12px}`;
+  document.head.append(css);
+
+  const entry = document.createElement('div');
+  entry.className = 'list-item';
+  entry.style.cssText = 'background:#3a2f0b;border-left:4px solid #d9b04a';
+  entry.innerHTML = '<div class="avatar-wrapper"><div class="avatar" style="background:#b8860b">🎰</div></div><div class="item-info"><div class="item-name" style="color:#fff !important">虛擬賭場</div><div class="item-status" style="color:#f1e2b0 !important">用槍戰金幣玩輪盤・不能換錢</div></div>';
+  shooterEntry.after(entry);
+
+  const ov = document.createElement('div');
+  ov.id = 'cz';
+  ov.innerHTML = `
+    <div class="chat-header" style="background:#0d0b08">
+      <button class="back-btn" id="cz-back">←</button><span>🎰 虛擬賭場</span>
+      <div class="header-actions"><span id="cz-bal">💰 0</span></div>
+    </div>
+    <div class="cz-body"><div class="cz-in">
+      <div class="cz-stage"><div class="cz-ptr"></div><svg id="cz-wheel" viewBox="-110 -110 220 220"></svg></div>
+      <div id="cz-res">選好顏色與金額，開始旋轉</div>
+      <div class="cz-panel">
+        <div class="cz-ch">
+          <label class="cz-r"><input type="radio" name="cz-c" value="red" checked><span>紅色<small>1:1</small></span></label>
+          <label class="cz-b"><input type="radio" name="cz-c" value="black"><span>黑色<small>1:1</small></span></label>
+          <label class="cz-g"><input type="radio" name="cz-c" value="green"><span>綠色 0<small>35:1</small></span></label>
+        </div>
+        <div class="cz-row">
+          <input id="cz-bet" type="number" value="10" min="1" max="${MAXBET}" step="1" inputmode="numeric" aria-label="下注金額">
+          <button class="cz-btn cz-ctl" id="cz-half">½</button>
+          <button class="cz-btn cz-ctl" id="cz-dbl">×2</button>
+          <button class="cz-btn cz-ctl" id="cz-max">最大</button>
+        </div>
+        <button class="cz-btn cz-ctl cz-go" id="cz-spin">開始旋轉</button>
+      </div>
+      <div id="cz-hist"></div>
+      <p class="cz-note">金幣來自槍戰、聊天與餵魚，賭場金幣不能換成真錢。單次最多下注 ${MAXBET} 枚。賠率含本金：紅／黑 2 倍、綠 36 倍。</p>
+    </div></div>`;
+  document.body.append(ov);
+
+  const $z = id => document.getElementById(id);
+  const wheel = $z('cz-wheel');
+  const pt = (r, d) => { const a = (d - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
+  (function build() {
+    let s = '<circle r="108" fill="#c49b35"/><circle r="103" fill="#0d0d0b"/>';
+    for (let i = 0; i < N; i++) {
+      const n = NUMS[i], a0 = i * STEP - STEP / 2, a1 = i * STEP + STEP / 2;
+      const [x0, y0] = pt(100, a0), [x1, y1] = pt(100, a1), [x2, y2] = pt(58, a1), [x3, y3] = pt(58, a0);
+      s += `<path d="M${x0} ${y0}A100 100 0 0 1 ${x1} ${y1}L${x2} ${y2}A58 58 0 0 0 ${x3} ${y3}Z" fill="${FILL[colorOf(n)]}" stroke="#0d0d0b" stroke-width=".6"/>`;
+      const [tx, ty] = pt(86, i * STEP);
+      s += `<text x="${tx}" y="${ty}" transform="rotate(${i * STEP} ${tx} ${ty})" fill="#f3ecd9" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text>`;
+    }
+    s += '<circle r="56" fill="#2a2418" stroke="#c49b35" stroke-width="2"/><circle r="8" fill="#c49b35"/>';
+    wheel.innerHTML = s;
+  })();
+
+  const balRef = () => ref(db, `shooter/saves/${myUid}/money`);
+  const say = h => { $z('cz-res').innerHTML = h; };
+  let bal = 0, busy = false, rot = 0;
+  const showBal = () => { $z('cz-bal').textContent = '💰 ' + bal; };
+  const lock = v => ov.querySelectorAll('.cz-ctl,#cz-bet').forEach(e => e.disabled = v);
+
+  async function loadBal() {
+    try {
+      const s = await get(balRef());
+      bal = s.exists() ? Number(s.val()) || 0 : 20;
+      G.money = bal; showBal();
+    } catch (e) { say('讀取金幣失敗：' + e.message); }
+  }
+
+  async function spin() {
+    if (busy || !myUid) return;
+    const bet = Math.floor(Number($z('cz-bet').value));
+    if (!(bet >= 1)) return say('請輸入至少 1 枚的下注金額');
+    if (bet > MAXBET) return say(`單次最多下注 ${MAXBET} 枚`);
+    const pick = ov.querySelector('input[name=cz-c]:checked').value;   // 按下當下就鎖定
+    const idx = crypto.getRandomValues(new Uint32Array(1))[0] % N;
+    const num = NUMS[idx], res = colorOf(num);
+    const prize = pick === res ? (res === 'green' ? bet * 36 : bet * 2) : 0;
+
+    busy = true; lock(true); say('旋轉中…');
+    let r;
+    try {
+      // 一次交易同時扣注與發獎，中途關頁面也不會少算
+      r = await runTransaction(balRef(), c => {
+        const b = c == null ? 20 : Number(c) || 0;
+        if (b < bet) return;
+        return b - bet + prize;
+      });
+    } catch (e) { busy = false; lock(false); return say('連線失敗：' + e.message); }
+    if (!r.committed) {
+      busy = false; lock(false); await loadBal();
+      return say('虛擬幣不足<br>去槍戰、聊天或餵魚賺一些吧');
+    }
+    const newBal = r.snapshot.val();
+
+    const delta = ((((-idx * STEP) - rot) % 360) + 360) % 360;
+    rot += 1800 + delta;
+    wheel.style.transform = `rotate(${rot}deg)`;
+
+    setTimeout(() => {
+      bal = newBal; G.money = bal; showBal();
+      say(prize
+        ? `中獎！${num}（${NM[res]}）<br>獲得 ${prize} 枚`
+        : `結果：${num}（${NM[res]}）<br>這次沒有中獎`);
+      const row = document.createElement('div');
+      row.innerHTML = `<span class="cz-dot" style="background:${FILL[res]}"></span>${num}｜押${NM[pick]} ${bet}｜返還 ${prize}`;
+      $z('cz-hist').prepend(row);
+      while ($z('cz-hist').children.length > 20) $z('cz-hist').lastChild.remove();
+      busy = false; lock(false);
+      if (bal < 1) say('虛擬幣用完了<br>去槍戰、聊天或餵魚賺一些吧');
+    }, 4000);
+  }
+
+  $z('cz-spin').onclick = spin;
+  $z('cz-half').onclick = () => { $z('cz-bet').value = Math.max(1, Math.floor(Number($z('cz-bet').value) / 2)); };
+  $z('cz-dbl').onclick = () => { $z('cz-bet').value = Math.min(MAXBET, Math.max(1, Math.floor(Number($z('cz-bet').value)) * 2)); };
+  $z('cz-max').onclick = () => { $z('cz-bet').value = Math.max(1, Math.min(MAXBET, bal)); };
+  $z('cz-back').onclick = () => { ov.style.display = 'none'; };
+  entry.addEventListener('click', () => { if (!myUid) return; ov.style.display = 'flex'; loadBal(); });
+  onAuthStateChanged(auth, u => { if (!u) ov.style.display = 'none'; });
+})();
+
+// 只有槍戰載入過存檔時才在離開頁面時儲存，避免用預設值蓋掉升級與賭場金幣
+window.addEventListener('beforeunload', () => { if (G.running || G.joinedCh != null) { G.dirty = true; sSave(); } });
+>>>>>>> REPLACE
