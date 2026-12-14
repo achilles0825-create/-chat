@@ -722,7 +722,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, updatePassword, EmailAuthProvider, reauthenticateWithCredential, onAuthStateChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        import { getDatabase, ref, push, onChildAdded, onChildRemoved, onChildChanged, query, limitToLast, serverTimestamp, get, set, onValue, remove, update, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, push, onChildAdded, onChildRemoved, onChildChanged, query, limitToLast, orderByKey, endBefore, serverTimestamp, get, set, onValue, remove, update, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
         import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
         const firebaseConfig = {
@@ -1953,7 +1953,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 a.textContent = `📄 ${data.fileName}`;
                 bubble.appendChild(a);
             } else {
-                bubble.textContent = data.text;
+                bubble.appendChild(linkify(data.text));
             }
 
             const time = document.createElement('div');
@@ -1977,6 +1977,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 const rc = document.createElement('div'); rc.className = 'receipt';
                 setReceipt(rc, data.timestamp); wrapper.appendChild(rc);
             }
+            addReactions(wrapper, id, data);
             if (currentChat.type === 'public' && data.senderId) {
                 const seen = document.createElement('div');
                 seen.className = 'last-seen-line';
@@ -1987,6 +1988,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
             if (searchQ) applySearch(false);
             if (!isMe) markRead();
+            ensureOlder();
         }
 
         function updateMessagesStatusUI() {
@@ -2445,6 +2447,91 @@ body.dark #search-bar{background:#232b3d}body.dark #search-count{color:#e5e9f0}`
             const tick = () => { const s = Math.round((Date.now() - recStart) / 1000); micBtn.textContent = `⏹ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 60 && rec) rec.stop(); };
             tick(); recTimer = setInterval(tick, 500);
         };
+
+        // ============================================================
+        // 🆕 批次 3：載入更早訊息 / 表情回應 / 網址自動連結
+        // ============================================================
+        const st3 = document.createElement('style');
+        st3.textContent = `
+.older-btn{align-self:center;border:0;background:#0003;color:#fff;border-radius:14px;padding:5px 14px;cursor:pointer;font-size:13px;flex-shrink:0}
+.react-bar{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.react-chip{border:1px solid #0003;background:#fff;border-radius:12px;padding:1px 8px;font-size:13px;cursor:pointer}
+.react-chip.mine{background:#d6e6ff;border-color:#4a86e8}
+.react-pick{display:none;position:absolute;top:-16px;gap:2px;background:#fff;border-radius:16px;padding:2px 6px;box-shadow:0 2px 8px #0004;z-index:3}
+.message.me .react-pick{right:0}.message.other .react-pick{left:36px}
+.message:hover .react-pick{display:flex}
+.react-pick button{border:0;background:none;font-size:18px;cursor:pointer;padding:0 2px}
+body.dark .react-pick,body.dark .react-chip{background:#2a3246;color:#e5e9f0}
+body.dark .react-chip.mine{background:#34507f}`;
+        document.head.append(st3);
+
+        // ---------- 網址自動變連結 ----------
+        function linkify(t) {
+            t = String(t == null ? '' : t);
+            const sp = document.createElement('span'), re = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+/g;
+            let last = 0, m;
+            while ((m = re.exec(t))) {
+                let u = m[0]; const tail = u.match(/[.,;:!?)\]]+$/); if (tail) u = u.slice(0, -tail[0].length);
+                if (m.index > last) sp.append(t.slice(last, m.index));
+                const a = document.createElement('a');
+                a.href = u; a.textContent = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.style.cssText = 'color:#1a5fd0;text-decoration:underline'; sp.append(a);
+                last = m.index + u.length; re.lastIndex = last;
+            }
+            if (last < t.length) sp.append(t.slice(last));
+            return sp;
+        }
+
+        // ---------- 表情回應 ----------
+        const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+        function toggleReact(id, emo, mine) {
+            if (!currentChat || !myUid) return;
+            set(ref(db, `chats/${currentChat.id}/messages/${id}/reactions/${emo}/${myUid}`), mine ? null : true).catch(e => toast(e.message));
+        }
+        function addReactions(wrapper, id, data) {
+            if (data.recalled) return;
+            const rx = data.reactions || {}, bar = document.createElement('div'); bar.className = 'react-bar';
+            for (const [emo, users] of Object.entries(rx)) {
+                const n = Object.keys(users || {}).length; if (!n) continue;
+                const mine = !!(users && users[myUid]), b = document.createElement('button');
+                b.className = 'react-chip' + (mine ? ' mine' : ''); b.textContent = `${emo} ${n}`;
+                b.onclick = () => toggleReact(id, emo, mine); bar.append(b);
+            }
+            const pick = document.createElement('div'); pick.className = 'react-pick';
+            REACTS.forEach(e => {
+                const b = document.createElement('button'); b.textContent = e;
+                b.onclick = () => toggleReact(id, e, !!(rx[e] && rx[e][myUid])); pick.append(b);
+            });
+            wrapper.append(bar, pick);
+        }
+
+        // ---------- 載入更早的訊息 ----------
+        const olderBtn = Object.assign(document.createElement('button'), { textContent: '⬆ 載入更早的訊息', className: 'older-btn' });
+        function ensureOlder() {
+            if (!currentChat || currentChat.noMore || messagesDiv.firstChild === olderBtn) return;
+            if (messagesDiv.querySelectorAll('.message[id^="msg-"]').length >= 50) messagesDiv.prepend(olderBtn);
+        }
+        async function loadOlder() {
+            if (!currentChat || olderBtn.disabled) return;
+            const first = [...messagesDiv.children].find(m => m.id && m.id.startsWith('msg-')); if (!first) return;
+            const room = currentChat.id; olderBtn.disabled = true; olderBtn.textContent = '載入中…';
+            try {
+                const s = await get(query(ref(db, `chats/${room}/messages`), orderByKey(), endBefore(first.id.slice(4)), limitToLast(50)));
+                if (!currentChat || currentChat.id !== room) return;
+                const h = messagesDiv.scrollHeight; let n = 0;
+                s.forEach(c => {
+                    n++; displayMessage(c.key, c.val());
+                    const el = document.getElementById('msg-' + c.key); if (el && el !== first) messagesDiv.insertBefore(el, first);
+                });
+                messagesDiv.scrollTop = messagesDiv.scrollHeight - h;
+                if (n < 50) currentChat.noMore = true;
+            } catch (e) { toast('載入失敗：' + e.message); }
+            finally {
+                olderBtn.disabled = false; olderBtn.textContent = '⬆ 載入更早的訊息';
+                if (currentChat && currentChat.id === room) { if (currentChat.noMore) olderBtn.remove(); else messagesDiv.prepend(olderBtn); }
+            }
+        }
+        olderBtn.onclick = loadOlder;
 
         // ============================================================
         // 🐠 公共水族缸
