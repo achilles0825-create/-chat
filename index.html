@@ -2552,8 +2552,12 @@ body.dark .react-chip.mine{background:#34507f}`;
 
         function resizeAquarium() {
             const rect = aquariumCanvas.parentElement.getBoundingClientRect();
-            aqW = aquariumCanvas.width = Math.max(1, rect.width);
-            aqH = aquariumCanvas.height = Math.max(1, rect.height);
+            const box = aquariumCanvas.parentElement;
+            aqW = aquariumCanvas.width = Math.round(Math.max(1800, rect.width * 3));
+            aqH = aquariumCanvas.height = Math.max(1, box.clientHeight);
+            aquariumCanvas.style.width = aqW + 'px';
+            aquariumCanvas.style.height = aqH + 'px';
+            aqSyncSlider();
             // Resizing the canvas resets smoothing to the browser default (on),
             // so turn it back off every time or pixel-art fish render blurry/glitchy.
             aqCtx.imageSmoothingEnabled = false;
@@ -2562,8 +2566,8 @@ body.dark .react-chip.mine{background:#34507f}`;
 
         function initAquariumScene() {
             resizeAquarium(); aqBubbles = []; aqPlants = []; aqBread = null;
-            for (let i = 0; i < 25; i++) aqBubbles.push({ x: Math.random() * aqW, y: Math.random() * aqH, r: 2 + Math.random() * 4, s: 0.5 + Math.random() * 1.2 });
-            const plantCount = 10;
+            for (let i = 0; i < 80; i++) aqBubbles.push({ x: Math.random() * aqW, y: Math.random() * aqH, r: 2 + Math.random() * 4, s: 0.5 + Math.random() * 1.2 });
+            const plantCount = 30;
             for (let i = 0; i < plantCount; i++) aqPlants.push({ x: 20 + i * (aqW - 40) / (plantCount - 1), h: 50 + Math.random() * (aqH * 0.25), phase: Math.random() * Math.PI * 2 });
         }
 
@@ -2759,7 +2763,9 @@ body.dark .react-chip.mine{background:#34507f}`;
 
                 if (f._x < 20) { f._x = 20; f.dirX = 1; }
                 if (f._x > aqW - 20) { f._x = aqW - 20; f.dirX = -1; }
-                if (f._y < 30) { f._y = 30; f.dirY = Math.abs(f.dirY) || 0.5; }
+                if (!isChasing) boatsAffect(f);
+                const top = surfaceY() + 25;
+                if (f._y < top) { f._y = top; f.dirY = Math.abs(f.dirY) || 0.5; }
                 if (f._y > aqH - 50) { f._y = aqH - 50; f.dirY = -Math.abs(f.dirY) || -0.5; }
                 if (f.dirX === 0 && f.dirY === 0) f.dirX = 1;
 
@@ -2803,10 +2809,70 @@ body.dark .react-chip.mine{background:#34507f}`;
                     aqCtx.fillText(f.ownerName, f._x, f._y - s - 6); aqCtx.restore();
                 }
             }
+            drawBoats(t);
             aquariumAnimId = requestAnimationFrame(drawAquarium);
         }
 
-        aquariumCanvas.addEventListener('click', () => { if (isAdmin) aButton.click(); });
+        aquariumCanvas.addEventListener('click', e => {
+            const r = aquariumCanvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+            const v = boats.find(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(y - b.y) < b.h / 2);
+            if (!v) { if (isAdmin) aButton.click(); return; }
+            v.until = Date.now() + 5000;
+            toast(v.sub ? '🔦 潛水艇開燈，魚兒游過來了！' : '🚤 快艇加速，魚兒快閃！');
+        });
+
+        // ===== 船與潛水艇 =====
+        const boats = [
+            { sub: false, src: 'assets/aquarium/boat.png', faces: 1, dir: 1, x: 150, y: 0, w: 0, h: 0, until: 0 },
+            { sub: true, src: 'assets/aquarium/submarine.png', faces: -1, dir: -1, x: 600, y: 0, w: 0, h: 0, until: 0 }
+        ];
+        boats.forEach(b => { b.img = new Image(); b.img.src = b.src; });
+        function surfaceY() { return 55 * aqScale(); }
+        function boatsAffect(f) {
+            for (const b of boats) {
+                const dx = f._x - b.x, dy = f._y - b.y, d = Math.hypot(dx, dy) || 1, on = Date.now() < b.until;
+                if (b.sub && on) {
+                    // 開燈：吸引魚圍在潛水艇旁
+                    if (d > b.w * 0.7) { f._x -= dx / d * 2.5; f._y -= dy / d * 2.5; f.dirX = dx > 0 ? -1 : 1; }
+                } else {
+                    const range = b.w * (on ? 1.8 : 0.8);
+                    if (d < range) { const p = on ? 5 : 2; f._x += dx / d * p; f._y += dy / d * p; f.dirX = dx < 0 ? -1 : 1; }
+                }
+            }
+        }
+        function drawBoats(t) {
+            const c = aqCtx, sy = surfaceY();
+            c.save(); c.strokeStyle = 'rgba(190,240,255,.7)'; c.lineWidth = 3; c.beginPath();
+            for (let x = 0; x <= aqW; x += 20) c.lineTo(x, sy + Math.sin(x / 40 + t / 400) * 4);
+            c.stroke(); c.restore();
+            for (const b of boats) {
+                if (!b.img.naturalWidth) continue;
+                const on = Date.now() < b.until;
+                b.w = (b.sub ? 100 : 120) * aqScale(); b.h = b.w * b.img.naturalHeight / b.img.naturalWidth;
+                b.x += b.dir * (b.sub ? 0.7 : on ? 4 : 1.3);
+                if (b.x > aqW - b.w / 2) { b.x = aqW - b.w / 2; b.dir = -1; }
+                if (b.x < b.w / 2) { b.x = b.w / 2; b.dir = 1; }
+                b.y = b.sub ? aqH * 0.6 + Math.sin(t / 1500) * aqH * 0.12 : sy - b.h * 0.25 + Math.sin(t / 350) * 3;
+                c.save(); c.translate(b.x, b.y);
+                if (b.sub && on) { c.fillStyle = 'rgba(255,240,150,.25)'; c.beginPath(); c.moveTo(b.dir * b.w * 0.4, 0); c.lineTo(b.dir * b.w * 1.6, -b.h); c.lineTo(b.dir * b.w * 1.6, b.h); c.fill(); }
+                c.fillStyle = 'rgba(255,255,255,.7)';
+                for (let i = 1; i <= 5; i++) { const k = (t / 250 + i) % 5; c.beginPath(); c.arc(-b.dir * (b.w * 0.5 + k * 9), (b.sub ? 0 : b.h * 0.3) - (b.sub ? k * 4 : 0), 2 + k * 0.6, 0, Math.PI * 2); c.fill(); }
+                c.scale(b.dir * b.faces, 1);
+                c.drawImage(b.img, -b.w / 2, -b.h / 2, b.w, b.h);
+                c.restore();
+            }
+        }
+
+        // ===== 下方滑動條 =====
+        const aqBox = aquariumCanvas.parentElement;
+        aqBox.style.cssText += ';overflow-x:auto;overflow-y:hidden;min-height:0;min-width:0;scrollbar-width:none';
+        const aqSlider = document.createElement('input');
+        aqSlider.type = 'range'; aqSlider.min = 0; aqSlider.value = 0; aqSlider.setAttribute('aria-label', '左右移動魚缸');
+        aqSlider.style.cssText = 'width:100%;height:36px;flex-shrink:0;padding:0 16px;accent-color:#4ac8ff;background:#082b3a';
+        aqBox.after(aqSlider);
+        function aqSyncSlider() { const box = aquariumCanvas.parentElement; aqSlider.max = Math.max(0, aqW - box.clientWidth); aqSlider.value = box.scrollLeft; }
+        aqSlider.oninput = () => { aqBox.scrollLeft = Number(aqSlider.value); };
+        aqBox.addEventListener('scroll', () => { aqSlider.value = aqBox.scrollLeft; });
 
         async function openAquarium() {
             aqFoodsReady = false; AQA.start();
@@ -2841,7 +2907,7 @@ body.dark .react-chip.mine{background:#34507f}`;
 
         // ---------- 🔊 水族缸音效 ----------
         let aqFoodsReady = false;
-        const aqScale = () => Math.max(1, Math.min(aqW, aqH * 0.65) / 380);
+        const aqScale = () => Math.max(1, Math.min(aquariumCanvas.parentElement.clientWidth, aqH * 0.65) / 380);
 
         const AQA = (() => {
           let ac = null, master = null, bus = null, white = null, brown = null, on = false, muted = false, timers = [], ci = 0;
