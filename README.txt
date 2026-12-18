@@ -1,15 +1,6 @@
-使用方式
-1. 用瀏覽器打開 patcher.html，選你現在的 index.html，會下載修好的 index.html。
-2. 把修好的 index.html 和 admin-key.txt 放在同一個資料夾（和 assets 同層），一起上傳到 GitHub。
-   管理員密碼現在由 admin-key.txt 的內容決定，改檔案內容就能換密碼。
-   注意：GitHub Pages 上這個檔案任何人都能下載，真正的保護要靠 Firebase 規則。
+【使用方法】
+方法一（最簡單）：用瀏覽器打開 patcher.html，選你原本的 HTML 檔，會自動下載已加好「管理員調整賭博勝率」的 index.html。
+方法二：python3 patch.py 你的檔案.html（需和 patcher.html 放同一資料夾）
 
-檔案上傳仍失敗時，到 Firebase 控制台 → Storage 確認已啟用，規則設為：
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /chats/{allPaths=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
+【別忘了】Firebase 規則要加：
+"settings": { "casinoOdds": { ".read": "auth != null", ".write": "<和 registrationDisabled 相同的管理員條件>" } }
