@@ -1,7 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0044)https://achilles0825-create.github.io/-chat/ -->
 <html lang="zh-TW"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Web 即時通訊 - 聊天 + 水族缸 + 槍戰</title>
     <style>
@@ -228,7 +226,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
 </style></head>
 <body>
 
-    <div id="auth-container" class="container" style="display: none;">
+    <div id="auth-container" class="container">
         <h2>歡迎來到通訊軟體</h2>
 
         <div class="hint-text">
@@ -266,11 +264,11 @@ body.dark .sidebar-section{color:#d5ddec!important}
         </div>
     </div>
 
-    <div id="app-container" class="container" style="display: flex;">
+    <div id="app-container" class="container" style="display: none;">
         <div id="sidebar">
             <div class="sidebar-header">
                 <div class="header-top">
-                    <span id="my-nickname-display" style="color: rgb(255, 255, 255);">👤 陳永蒼</span>
+                    <span id="my-nickname-display" style="color: rgb(255, 255, 255);">👤</span>
                     <button id="logout-btn" style="background:none; border:1px solid white; color:white; padding:3px 8px; border-radius:5px; cursor:pointer; font-size:12px;">登出</button>
                 </div>
                 <div class="sidebar-subtitle">用真名交友，但請保護朋友隱私 🤫</div>
@@ -339,55 +337,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 <span>我的群組</span>
                 <button id="create-group-btn" style="background:#4a86e8; color:white; border:none; padding:3px 8px; border-radius:3px; cursor:pointer; font-size:12px;">+ 建立</button>
             </div>
-            <div id="group-list"><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">好朋友</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">朋友</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">◎ˍ◎</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">帥哥群</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">大g8</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div><div class="list-item">
-                        <div class="avatar-wrapper">
-                            <div class="avatar group">👥</div>
-                        </div>
-                        <div class="item-info">
-                            <div class="item-name">全班</div>
-                        </div>
-                        <button class="delete-item-btn" title="刪除/退出群組">✕</button>
-                    </div></div>
+            <div id="group-list"></div>
 
             <div class="sidebar-section"><span>我的好友</span></div>
 
@@ -397,97 +347,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
                 <button id="find-friend-btn" class="find-btn">👥 尋找玩家 (主動加好友)</button>
             </div>
 
-            <div id="friend-list"><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">1</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">12</div>
-                        <div class="item-status">⚪ 離線・最後上線：10 分鐘前</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="0YimL4zgHthd3UNPwA4TP0Loyi43">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">雞</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">雞蛋糕</div>
-                        <div class="item-status">⚪ 離線・最後上線：10 小時前</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="8GQfPVQcaObHFdao1pRM27tprVe2">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">寸</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">寸頭</div>
-                        <div class="item-status">⚪ 離線・最後上線：10 小時前</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="Cyw8S3QFQvccgIhzUN0eKqYcYjg1">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">大</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">大g8</div>
-                        <div class="item-status">⚪ 離線・最後上線：未知</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="KqIylRlosNZm05zxYb0f7Dfmvi32">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">翔</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">翔</div>
-                        <div class="item-status">⚪ 離線・最後上線：3 天前</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="NSYWeLx24ETWkVlHtjfm5lyseNA3">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">郭</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">郭柏宏</div>
-                        <div class="item-status">⚪ 離線・最後上線：2026/11/13</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="P2qfoPHR1deUQJcxV0THPugL4HP2">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">承</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">承訓</div>
-                        <div class="item-status">⚪ 離線・最後上線：10 小時前</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="RbXe8E8c3hSeSmfgl8q3C3y8rpw1">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">Y</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">yo</div>
-                        <div class="item-status">⚪ 離線・最後上線：未知</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="V9t1Pgj4E2eXmzZ4NluF9iNzDZ03">✕</button>
-                </div><div class="list-item">
-                    <div class="avatar-wrapper">
-                        <div class="avatar">屁</div>
-                        <div class="status-dot offline"></div>
-                    </div>
-                    <div class="item-info">
-                        <div class="item-name">屁屁</div>
-                        <div class="item-status">⚪ 離線・最後上線：未知</div>
-                    </div>
-                    <button class="delete-item-btn" title="刪除好友" data-uid="kYtfllwrTCSFLxJvsLCxVpSHoi42">✕</button>
-                </div></div>
+            <div id="friend-list"></div>
         </div>
 
         <div id="chat-window" style="display: none;">
@@ -527,7 +387,7 @@ body.dark .sidebar-section{color:#d5ddec!important}
             <div class="chat-header">
                 <button class="back-btn" id="sh-back-btn">←</button>
                 <span style="font-size:14px;">🔫 槍戰</span>
-                <select id="sh-channel"><option value="1">頻道 1</option><option value="2">頻道 2</option><option value="3">頻道 3</option><option value="4">頻道 4</option><option value="5">頻道 5</option><option value="6">頻道 6</option><option value="7">頻道 7</option><option value="8">頻道 8</option><option value="9">頻道 9</option><option value="10">頻道 10</option><option value="11">頻道 11</option><option value="12">頻道 12</option><option value="13">頻道 13</option><option value="14">頻道 14</option><option value="15">頻道 15</option><option value="16">頻道 16</option><option value="17">頻道 17</option><option value="18">頻道 18</option><option value="19">頻道 19</option><option value="20">頻道 20</option></select>
+                <select id="sh-channel"></select>
                 <div class="header-actions" style="gap:5px;">
                     <span id="sh-online" style="font-size:11px; color:#9cf;">👤 1</span>
                     <button class="sh-btn" id="sh-shop-btn">🛒 商店</button>
@@ -1030,7 +890,6 @@ body.dark .sidebar-section{color:#d5ddec!important}
             if (registrationDisabled) return showError('🚫 目前已禁止註冊新帳號');
             createUserWithEmailAndPassword(auth, getFakeEmail(nickname), password)
                 .then(async (userCredential) => {
-                    // 建立後再確認一次：若此時已被禁止，就把剛建立的帳號刪掉
                     let closed = false;
                     try { closed = (await get(ref(db, 'settings/registrationDisabled'))).val() === true; } catch (e) {}
                     if (closed) {
@@ -1402,8 +1261,6 @@ body.dark .sidebar-section{color:#d5ddec!important}
                     }
                 });
             });
-
-
 
             findFriendModalOverlay.style.display = 'flex';
         });
@@ -1857,7 +1714,6 @@ body.dark .sidebar-section{color:#d5ddec!important}
         sendBtn.addEventListener('click', sendMessage);
         messageInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
 
-
         fileBtn.addEventListener('click', () => fileInput.click());
         fileInput.addEventListener('change', async (e) => {
             const file0 = e.target.files[0]; const file = file0 ? await compressImage(file0) : null;
@@ -2033,22 +1889,15 @@ body.dark .sidebar-section{color:#d5ddec!important}
             });
         }
 
-/* =====================================================================
-   批次 1 補丁（由 patcher.html 自動插入（位置：水族缸區塊之前，確保變數都已宣告））
-   包含：toast、深色模式、防洗版、未讀數量、回覆、編輯/收回、
-        輸入中、表情選擇器、圖片壓縮、跨遊戲金幣
-   另外要做的 5 處小修改，請看檔案最下方「整合步驟」
-   ===================================================================== */
-
-// ---------- 1) Toast（取代 alert）----------
+// ---------- Toast（取代 alert）----------
 const toastBox = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'toast-box' }));
 window.toast = (m, ms = 2600) => {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = m;
   toastBox.append(t); setTimeout(() => t.remove(), ms);
 };
-window.alert = m => toast(String(m));   // 原本所有 alert 自動變 toast
+window.alert = m => toast(String(m));
 
-// ---------- 2) 樣式（含深色模式）----------
+// ---------- 樣式（含深色模式）----------
 const st = document.createElement('style');
 st.textContent = `
 #toast-box{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
@@ -2079,7 +1928,7 @@ try { applyDark(localStorage.getItem('dark') === '1'); } catch (e) { applyDark(f
 darkBtn.onclick = () => { const on = !document.body.classList.contains('dark'); applyDark(on); try { localStorage.setItem('dark', on ? '1' : '0'); } catch (e) {} };
 document.getElementById('logout-btn').before(darkBtn);
 
-// ---------- 3) 防洗版：5 秒內最多 5 則 ----------
+// ---------- 防洗版：5 秒內最多 5 則 ----------
 const sendTimes = [];
 function canSend() {
   const n = Date.now();
@@ -2088,8 +1937,7 @@ function canSend() {
   sendTimes.push(n); return true;
 }
 
-// ---------- 4) 跨遊戲金幣（聊天/餵魚 → 槍戰金幣）----------
-// 注意：金幣在前端發放，有心人可改程式刷幣；要防作弊必須改用規則或 Cloud Functions
+// ---------- 跨遊戲金幣 ----------
 let chatCoinToday = 0;
 function addCoins(n) {
   if (!myUid) return;
@@ -2097,7 +1945,7 @@ function addCoins(n) {
   runTransaction(ref(db, `shooter/saves/${myUid}/money`), c => (Number(c) || 0) + n).catch(() => {});
 }
 
-// ---------- 5) 取代原本的 sendMessage（先刪掉舊的 function sendMessage）----------
+// ---------- 發送訊息 ----------
 let replyTo = null;
 const replyBar = Object.assign(document.createElement('div'), { id: 'reply-bar' });
 const typingBar = Object.assign(document.createElement('div'), { id: 'typing-bar' });
@@ -2128,8 +1976,7 @@ function sendMessage() {
   }).catch(e => toast('發送失敗：' + e.message));
 }
 
-// ---------- 6) 訊息裝飾：回覆引用 / 編輯 / 收回 ----------
-// 在 displayMessage 裡 wrapper.appendChild(bubble) 之前呼叫：decorate(wrapper, bubble, id, data);
+// ---------- 訊息裝飾：回覆引用 / 編輯 / 收回 ----------
 function decorate(wrapper, bubble, id, data) {
   const isMe = data.senderId === myUid;
   if (data.recalled) {
@@ -2159,7 +2006,7 @@ function decorate(wrapper, bubble, id, data) {
   }
 }
 
-// ---------- 7) 輸入中提示 + 未讀數量 ----------
+// ---------- 輸入中提示 + 未讀數量 ----------
 let typingT = null;
 messageInput.addEventListener('input', () => {
   if (!currentChat || !myUid) return;
@@ -2167,7 +2014,6 @@ messageInput.addEventListener('input', () => {
   set(r, myNickname); onDisconnect(r).remove();
   clearTimeout(typingT); typingT = setTimeout(() => remove(r).catch(() => {}), 2500);
 });
-// 在 openChat 內、建立 chatRef 之後呼叫，並把回傳的 unsub 併進 currentChatUnsubscribe
 function watchTyping(roomId) {
   return onValue(ref(db, `chats/${roomId}/typing`), s => {
     const names = Object.entries(s.val() || {}).filter(([u]) => u !== myUid).map(([, n]) => n);
@@ -2180,7 +2026,7 @@ function watchUnread(roomId) {
   if (watchedRooms.has(roomId)) return; watchedRooms.add(roomId);
   const u = onValue(ref(db, `chats/${roomId}/lastMsg`), s => {
     const v = s.val(); if (!v) return;
-    if (!seenFirst[roomId]) { seenFirst[roomId] = true; return; }          // 第一次載入不算
+    if (!seenFirst[roomId]) { seenFirst[roomId] = true; return; }
     if (v.s !== myUid && !(currentChat && currentChat.id === roomId)) unread[roomId] = (unread[roomId] || 0) + 1;
     if (v.s !== myUid) notifyNew(roomId);
     applyBadges();
@@ -2198,7 +2044,7 @@ function applyBadges() {
 onAuthStateChanged(auth, u => { if (!u) { watchedRooms.clear(); for (const k in seenFirst) delete seenFirst[k]; for (const k in unread) delete unread[k]; } });
 new MutationObserver(applyBadges).observe(document.getElementById('sidebar'), { childList: true, subtree: true });
 
-// ---------- 8) 表情選擇器 ----------
+// ---------- 表情選擇器 ----------
 const emojiBtn = Object.assign(document.createElement('button'), { textContent: '😊' });
 emojiBtn.style.cssText = 'background:none;border:0;font-size:26px;cursor:pointer';
 const emojiPanel = Object.assign(document.createElement('div'), { id: 'emoji-panel' });
@@ -2210,7 +2056,7 @@ chatWindow.append(emojiPanel);
 emojiBtn.onclick = () => { emojiPanel.style.display = emojiPanel.style.display === 'flex' ? 'none' : 'flex'; };
 document.getElementById('file-btn').after(emojiBtn);
 
-// ---------- 9) 圖片壓縮（上傳前）----------
+// ---------- 圖片壓縮 ----------
 async function compressImage(file, max = 1280, q = 0.8) {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   try {
@@ -2222,47 +2068,8 @@ async function compressImage(file, max = 1280, q = 0.8) {
   } catch (e) { return file; }
 }
 
-/* =====================================================================
-   整合步驟（原檔要改的 5 個地方）
-   ---------------------------------------------------------------------
-   ① import firebase-database 那行加上：  query, limitToLast, onChildChanged
-   ② 刪掉原本的 function sendMessage() {...}（上面已有新版）
-   ③ openChat() 內：
-        const chatRef = ref(db, `chats/${roomId}/messages`);
-        const q = query(chatRef, limitToLast(50));                 // 只載入最後 50 則
-        const unsubAdded = onChildAdded(q, s => displayMessage(s.key, s.val()));
-        const unsubChanged = onChildChanged(chatRef, s => {        // 編輯/收回即時更新
-            const el = document.getElementById(`msg-${s.key}`); if (el) el.remove();
-            displayMessage(s.key, s.val());
-        });
-        const unsubTyping = watchTyping(roomId);
-        unread[roomId] = 0; applyBadges(); clearReply();
-        currentChatUnsubscribe = () => { unsubAdded(); unsubChanged(); unsubRemoved(); unsubTyping(); };
-      （onChildChanged 重畫時訊息會跑到最底，若介意可改成就地更新內容）
-   ④ displayMessage() 內 wrapper.appendChild(bubble) 之前加：
-        decorate(wrapper, bubble, id, data);
-      檔案上傳 handler 第一行改成：
-        const file = await compressImage(e.target.files[0]);
-   ⑤ 讓未讀紅點找得到房間：
-        updateFriendListUI 內 div 建好後：  div.dataset.room = roomId; watchUnread(roomId);
-        loadGroups 內 div 建好後：          div.dataset.room = groupId; watchUnread(groupId);
-        publicChatItem 啟動時一次：        publicChatItem.dataset.room = 'public_lobby'; watchUnread('public_lobby');
-      餵魚成功後（feedFishBtn 的 click 內）加：addCoins(10);
-
-   ---------------------------------------------------------------------
-   Firebase 規則（新增路徑，加進你現有 rules）：
-   "chats": { "$room": {
-       "typing":  { "$uid": { ".write": "auth.uid === $uid" } },
-       "lastMsg": { ".write": "auth != null" },
-       "messages": { "$mid": {
-           ".write": "auth != null && (!data.exists() || data.child('senderId').val() === auth.uid)"
-       } }
-   } }
-   ===================================================================== */
-
-
         // ============================================================
-        // 🆕 批次 2：已讀 / 貼圖 / 訊息搜尋 / 瀏覽器通知 / 語音訊息 / 頭像
+        // 批次 2：已讀 / 貼圖 / 訊息搜尋 / 瀏覽器通知 / 語音訊息 / 頭像
         // ============================================================
         const st2 = document.createElement('style');
         st2.textContent = `
@@ -2349,7 +2156,7 @@ body.dark #search-bar{background:#232b3d}body.dark #search-count{color:#e5e9f0}`
         document.addEventListener('visibilitychange', markRead);
         window.addEventListener('focus', markRead);
 
-        // ---------- 貼圖（表情面板新增分頁）----------
+        // ---------- 貼圖 ----------
         const stickerBox = Object.assign(document.createElement('div'), { id: 'sticker-box' });
         function sendSticker(emo) {
             if (!myUid || !currentChat || !canSend()) return;
@@ -2402,7 +2209,7 @@ body.dark #search-bar{background:#232b3d}body.dark #search-count{color:#e5e9f0}`
         searchBar.querySelector('#search-prev').onclick = () => { if (searchHits.length) { searchIdx = (searchIdx - 1 + searchHits.length) % searchHits.length; applySearch(true); } };
         searchBar.querySelector('#search-close').onclick = closeSearch;
 
-        // ---------- 瀏覽器通知（僅頁面開著時）----------
+        // ---------- 瀏覽器通知 ----------
         const notifBtn = document.createElement('button');
         notifBtn.style.cssText = darkBtn.style.cssText;
         const notifSupported = 'Notification' in window;
@@ -2479,7 +2286,7 @@ body.dark #search-bar{background:#232b3d}body.dark #search-count{color:#e5e9f0}`
         };
 
         // ============================================================
-        // 🆕 批次 3：載入更早訊息 / 表情回應 / 網址自動連結
+        // 批次 3：載入更早訊息 / 表情回應 / 網址自動連結
         // ============================================================
         const st3 = document.createElement('style');
         st3.textContent = `
@@ -2495,7 +2302,6 @@ body.dark .react-pick,body.dark .react-chip{background:#2a3246;color:#e5e9f0}
 body.dark .react-chip.mine{background:#34507f}`;
         document.head.append(st3);
 
-        // ---------- 網址自動變連結 ----------
         function linkify(t) {
             t = String(t == null ? '' : t);
             const sp = document.createElement('span'), re = /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+/g;
@@ -2512,7 +2318,6 @@ body.dark .react-chip.mine{background:#34507f}`;
             return sp;
         }
 
-        // ---------- 表情回應 ----------
         const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
         function toggleReact(id, emo, mine) {
             if (!currentChat || !myUid) return;
@@ -2535,7 +2340,6 @@ body.dark .react-chip.mine{background:#34507f}`;
             wrapper.append(bar, pick);
         }
 
-        // ---------- 載入更早的訊息 ----------
         const olderBtn = Object.assign(document.createElement('button'), { textContent: '⬆ 載入更早的訊息', className: 'older-btn' });
         function ensureOlder() {
             if (!currentChat || currentChat.noMore || messagesDiv.firstChild === olderBtn) return;
@@ -2588,8 +2392,6 @@ body.dark .react-chip.mine{background:#34507f}`;
             aquariumCanvas.style.width = aqW + 'px';
             aquariumCanvas.style.height = aqH + 'px';
             aqSyncSlider();
-            // Resizing the canvas resets smoothing to the browser default (on),
-            // so turn it back off every time or pixel-art fish render blurry/glitchy.
             aqCtx.imageSmoothingEnabled = false;
         }
         window.addEventListener('resize', () => { if (aquariumWindow.style.display === 'flex') resizeAquarium(); });
@@ -2862,7 +2664,6 @@ body.dark .react-chip.mine{background:#34507f}`;
             for (const b of boats) {
                 const dx = f._x - b.x, dy = f._y - b.y, d = Math.hypot(dx, dy) || 1, on = Date.now() < b.until;
                 if (b.sub && on) {
-                    // 開燈：吸引魚圍在潛水艇旁
                     if (d > b.w * 0.7) { f._x -= dx / d * 2.5; f._y -= dy / d * 2.5; f.dirX = dx > 0 ? -1 : 1; }
                 } else {
                     const range = b.w * (on ? 1.8 : 0.8);
@@ -3227,8 +3028,6 @@ for (const _id in FISH_SPEC) {
 
 /*OVR_START*/
 FISH_PIXEL_ART.tigershark = { flip: false, src: "assets/fish/tigershark.png" };
-/*FISH_IMG_OVR_START*/
-// fish images override (paste right before the OVR_END marker in the HTML)
 FISH_PIXEL_ART.puffer = { flip: true, src: "assets/fish/puffer.png" };
 FISH_PIXEL_ART.shark = { flip: true, src: "assets/fish/shark.png" };
 FISH_PIXEL_ART.dolphin = { flip: true, src: "assets/fish/dolphin.png" };
@@ -3250,7 +3049,6 @@ FISH_PIXEL_ART.whaleshark = { flip: true, src: "assets/fish/whaleshark.png" };
 FISH_PIXEL_ART.angelfish = { flip: true, src: "assets/fish/angelfish.png" };
 FISH_PIXEL_ART.stingray = { flip: true, src: "assets/fish/stingray.png" };
 FISH_PIXEL_ART.oarfish = { flip: false, src: "assets/fish/oarfish.png" };
-/*FISH_IMG_OVR_END*/
 /*OVR_END*/
 const FISH_IMG_CACHE={};
 for(const _sid in FISH_PIXEL_ART){const _im=new Image();_im.src=FISH_PIXEL_ART[_sid].src;FISH_IMG_CACHE[_sid]=_im;}
@@ -4067,7 +3865,7 @@ aButton.onclick=()=>{if(!isAdmin||!myUid)return;aClose();aOverlay.style.display=
     </script>
 
 <script>
-/* 圖片下載按鈕：只看畫面上的圖片，不依賴原本程式 */
+/* 圖片下載按鈕 */
 (function () {
   function addBtn(img) {
     if (!img.closest('.bubble') || img.dataset.dl) return;
