@@ -337,18 +337,18 @@ body.dark .side-card .list-item{border-color:#2a3246}
                         <div class="card-title"><span>公開區域</span></div>
                         <div class="tiles">
                             <div id="public-chat-item" class="list-item tile">
-                                <div class="avatar-wrapper"><div class="avatar public" style="background:#fff;padding:0;"><img src="assets/icons/globe.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
+                                <div class="avatar-wrapper"><div class="avatar public" style="background:#fff;padding:0;"><img src="assets/globe.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
                                 <div class="item-info"><div class="item-name">公共聊天室 (大廳)</div></div>
                             </div>
                             <div id="aquarium-entry" class="list-item tile">
-                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/icons/fish.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
+                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/fish.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
                                 <div class="item-info">
                                     <div class="item-name">公共水族缸</div>
                                     <div class="item-status">每個人都有一隻魚</div>
                                 </div>
                             </div>
                             <div id="notes-entry" class="list-item tile">
-                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/icons/notes.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
+                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/notes.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
                                 <div class="item-info">
                                     <div class="item-name">我的備忘錄</div>
                                     <div class="item-status">只有你自己看得到</div>
@@ -361,14 +361,14 @@ body.dark .side-card .list-item{border-color:#2a3246}
                         <div class="card-title"><span>遊戲與娛樂</span></div>
                         <div class="tiles">
                             <div id="shooter-entry" class="list-item tile">
-                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/icons/game.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
+                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/game.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
                                 <div class="item-info">
                                     <div class="item-name">NEXUS 槍戰戰場</div>
                                     <div class="item-status">多人連線・打怪・打 BOSS</div>
                                 </div>
                             </div>
                             <div id="casino-entry" class="list-item tile">
-                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/icons/casino.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
+                                <div class="avatar-wrapper"><div class="avatar" style="background:#fff;padding:0;"><img src="assets/casino.png" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt=""></div></div>
                                 <div class="item-info">
                                     <div class="item-name">虛擬賭場輪盤</div>
                                     <div class="item-status">虛擬幣下注・與槍戰共用錢包</div>
@@ -2712,8 +2712,8 @@ body.dark .react-chip.mine{background:#34507f}`;
 
         // ===== 船與潛水艇 =====
         const boats = [
-            { sub: false, src: 'assets/aquarium/boat.png', faces: 1, dir: 1, x: 150, y: 0, w: 0, h: 0, until: 0 },
-            { sub: true, src: 'assets/aquarium/submarine.png', faces: -1, dir: -1, x: 600, y: 0, w: 0, h: 0, until: 0 }
+            { sub: false, src: 'assets/boat.png', faces: 1, dir: 1, x: 150, y: 0, w: 0, h: 0, until: 0 },
+            { sub: true, src: 'assets/submarine.png', faces: -1, dir: -1, x: 600, y: 0, w: 0, h: 0, until: 0 }
         ];
         boats.forEach(b => { b.img = new Image(); b.img.src = b.src; });
         function surfaceY() { return 55 * aqScale(); }
