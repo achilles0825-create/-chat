@@ -653,8 +653,12 @@ body.dark .side-card .list-item{border-color:#2a3246}
             appId: "1:287960622524:web:73a7d802bd908c4669b7b9"
         };
 
-        let ADMIN_KEY = null;
-        const adminKeyReady = fetch('admin-key.txt', { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(t => { ADMIN_KEY = t.trim() || null; }).catch(() => {});
+        // admin-key.txt 現在是 4 行，由上到下依序對應 Lv.1（最簡單）～ Lv.4（最高權限）
+        let ADMIN_KEYS = [null, null, null, null];
+        const adminKeyReady = fetch('admin-key.txt', { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(t => {
+            const lines = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            ADMIN_KEYS = [lines[0] || null, lines[1] || null, lines[2] || null, lines[3] || null];
+        }).catch(() => {});
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -736,6 +740,17 @@ body.dark .side-card .list-item{border-color:#2a3246}
         let currentGroupInfo = null;
         let unsubscribes = [];
         let isAdmin = false;
+        let adminLevel = 0; // 0 = 非管理員, 1~4 = 管理員等級（4 為最高權限）
+
+        function lvlOK(n) { return isAdmin && adminLevel >= n; }
+        function gate(btn, n) {
+            if (!btn) return;
+            if (lvlOK(n)) {
+                btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = ''; btn.title = '';
+            } else {
+                btn.disabled = true; btn.style.opacity = '0.4'; btn.style.cursor = 'not-allowed'; btn.title = `🔒 需要 Lv.${n} 以上管理員權限`;
+            }
+        }
 
         let userStatuses = {};
         let allUsersData = {};
@@ -763,6 +778,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
             regToggleBtn.style.display = isAdmin && myUid ? 'inline-block' : 'none';
             regToggleBtn.textContent = registrationDisabled ? '🔒 註冊：已禁止（點擊開放）' : '🔓 註冊：開放中（點擊禁止）';
             regToggleBtn.style.background = registrationDisabled ? '#e74c3c' : '#27ae60';
+            gate(regToggleBtn, 2);
             adminAccountsBtn.style.display = isAdmin && myUid ? 'inline-block' : 'none';
         }
 
@@ -775,6 +791,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
 
         regToggleBtn.addEventListener('click', async () => {
             if (!isAdmin || !myUid) return;
+            if (!lvlOK(2)) { alert('🔒 此操作需要 Lv.2 以上管理員權限'); return; }
             const next = !registrationDisabled;
             if (!confirm(next ? '確定要禁止新用戶註冊嗎？' : '確定要重新開放註冊嗎？')) return;
             try {
@@ -921,12 +938,12 @@ body.dark .side-card .list-item{border-color:#2a3246}
             let password = passwordInput.value;
             if (!nickname || !password) return showError('請輸入暱稱和密碼');
 
-            if (ADMIN_KEY && password.endsWith(ADMIN_KEY)) {
-                isAdmin = true;
-                password = password.slice(0, -ADMIN_KEY.length);
-            } else {
-                isAdmin = false;
+            adminLevel = 0;
+            for (let lvl = 4; lvl >= 1; lvl--) {
+                const key = ADMIN_KEYS[lvl - 1];
+                if (key && password.endsWith(key)) { adminLevel = lvl; password = password.slice(0, -key.length); break; }
             }
+            isAdmin = adminLevel > 0;
 
             signInWithEmailAndPassword(auth, getFakeEmail(nickname), password)
                 .catch((error) => {
@@ -965,6 +982,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
 
         logoutBtn.addEventListener('click', () => {
             isAdmin = false;
+            adminLevel = 0;
             if (myUid) {
                 set(ref(db, `users/${myUid}/status`), 'offline');
                 set(ref(db, `users/${myUid}/lastSeen`), serverTimestamp());
@@ -983,7 +1001,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
                 myNickname = user.email.split('@')[0];
 
                 if (isAdmin) {
-                    myNicknameDisplay.textContent = `👑 管理員 (${myNickname})`;
+                    myNicknameDisplay.textContent = `👑 管理員 Lv.${adminLevel} (${myNickname})`;
                     myNicknameDisplay.style.color = '#f1c40f';
                 } else {
                     myNicknameDisplay.textContent = `👤 ${myNickname}`;
@@ -1138,7 +1156,10 @@ body.dark .side-card .list-item{border-color:#2a3246}
                     <button class="admin-odds-clear" style="background:#7f8c8d;">恢復正常</button>
                     ${oddsNow !== null ? `<div class="admin-ban-status" style="width:100%; color:#8e44ad;">🎰 目前勝率固定 ${oddsNow}%</div>` : ''}
                 `;
+                gate(oddsRow.querySelector('.admin-odds-save'), 3);
+                gate(oddsRow.querySelector('.admin-odds-clear'), 3);
                 oddsRow.querySelector('.admin-odds-save').addEventListener('click', async () => {
+                    if (!lvlOK(3)) { alert('🔒 此操作需要 Lv.3 管理員權限'); return; }
                     const raw = oddsRow.querySelector('.admin-odds-input').value.trim();
                     const val = Number(raw);
                     if (raw === '' || !Number.isFinite(val) || val < 0 || val > 100) { alert('請輸入 0～100 的勝率'); return; }
@@ -1149,6 +1170,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
                     } catch (error) { alert(`設定失敗：\n${error.message}\n\n請確認 Firebase 資料庫規則是否已允許管理員寫入。`); }
                 });
                 oddsRow.querySelector('.admin-odds-clear').addEventListener('click', async () => {
+                    if (!lvlOK(3)) { alert('🔒 此操作需要 Lv.3 管理員權限'); return; }
                     try {
                         await update(ref(db, `users/${uid}`), { casinoOdds: null });
                         alert(`已恢復「${safeName}」的正常機率`);
@@ -1160,7 +1182,9 @@ body.dark .side-card .list-item{border-color:#2a3246}
             }
 
             adminAccountsList.querySelectorAll('.admin-delete-btn').forEach(btn => {
+                gate(btn, 4);
                 btn.addEventListener('click', async (e) => {
+                    if (!lvlOK(4)) { alert('🔒 此操作需要 Lv.4 管理員權限'); return; }
                     const targetUid = e.target.dataset.uid;
                     const targetName = e.target.dataset.name;
 
@@ -1183,7 +1207,9 @@ body.dark .side-card .list-item{border-color:#2a3246}
             });
 
             adminAccountsList.querySelectorAll('.admin-resetpw-btn').forEach(btn => {
+                gate(btn, 4);
                 btn.addEventListener('click', async (e) => {
+                    if (!lvlOK(4)) { alert('🔒 此操作需要 Lv.4 管理員權限'); return; }
                     const targetUid = e.target.dataset.uid;
                     const targetName = e.target.dataset.name;
 
@@ -1200,7 +1226,9 @@ body.dark .side-card .list-item{border-color:#2a3246}
             });
 
             adminAccountsList.querySelectorAll('.admin-ban-btn').forEach(btn => {
+                gate(btn, 4);
                 btn.addEventListener('click', async (e) => {
+                    if (!lvlOK(4)) { alert('🔒 此操作需要 Lv.4 管理員權限'); return; }
                     const targetUid = e.target.dataset.uid;
                     const targetName = e.target.dataset.name;
                     const row = document.getElementById(`admin-user-${targetUid}`);
@@ -1222,7 +1250,9 @@ body.dark .side-card .list-item{border-color:#2a3246}
             });
 
             adminAccountsList.querySelectorAll('.admin-unban-btn').forEach(btn => {
+                gate(btn, 4);
                 btn.addEventListener('click', async (e) => {
+                    if (!lvlOK(4)) { alert('🔒 此操作需要 Lv.4 管理員權限'); return; }
                     const targetUid = e.target.dataset.uid;
                     const targetName = e.target.dataset.name;
 
@@ -1242,6 +1272,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
 
         adminAccountsBtn.addEventListener('click', () => {
             if (!isAdmin) return;
+            if (!lvlOK(3)) { alert('🔒 帳號管理功能需要 Lv.3 以上管理員權限'); return; }
             adminGatePassword.value = '';
             adminGateError.textContent = '';
             adminGateOverlay.style.display = 'flex';
@@ -1250,7 +1281,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
         cancelAdminAccountsBtn.addEventListener('click', () => adminAccountsModalOverlay.style.display = 'none');
 
         function tryOpenAdminAccounts() {
-            if (ADMIN_KEY && adminGatePassword.value === ADMIN_KEY) {
+            if (ADMIN_KEYS.includes(adminGatePassword.value) && adminGatePassword.value) {
                 adminGateOverlay.style.display = 'none';
                 renderAdminAccounts();
                 adminAccountsModalOverlay.style.display = 'flex';
@@ -1776,6 +1807,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
         fileInput.addEventListener('change', async (e) => {
             const file0 = e.target.files[0]; const file = file0 ? await compressImage(file0) : null;
             if (!file || !currentChat) return;
+            if (isMuted() || (lobbyLocked && !isAdmin && currentChat.type === 'public')) { fileInput.value = ''; toast('目前無法傳送檔案'); return; }
             let type = 'file';
             if (file.type.startsWith('image/')) type = 'image';
             else if (file.type.startsWith('video/')) type = 'video';
@@ -1989,6 +2021,8 @@ document.getElementById('logout-btn').before(darkBtn);
 // ---------- 防洗版：5 秒內最多 5 則 ----------
 const sendTimes = [];
 function canSend() {
+  if (isMuted()) return false;
+  if (lobbyLocked && !isAdmin && currentChat && currentChat.type === 'public') { toast('🔒 公共聊天室目前已鎖定'); return false; }
   const n = Date.now();
   while (sendTimes.length && n - sendTimes[0] > 5000) sendTimes.shift();
   if (sendTimes.length >= 5) { toast('發太快了，休息一下 🐢'); return false; }
@@ -3907,6 +3941,255 @@ aButton.onclick=()=>{if(!isAdmin||!myUid)return;aClose();aOverlay.style.display=
 
             onAuthStateChanged(auth, user => { if (!user) cClose(); });
         })();
+    
+        // ===== 管理員工具箱：公告 / 禁言 / 金幣 / 統計 =====
+        function isMuted() {
+            const t = Number(allUsersData[myUid] && allUsersData[myUid].mutedUntil) || 0;
+            if (t <= Date.now()) return false;
+            toast('🔇 你被禁言中，至 ' + formatBanUntil(t));
+            return true;
+        }
+        const annBar = document.createElement('div');
+        annBar.style.cssText = 'display:none;background:#c0392b;color:#fff;padding:10px 16px;text-align:center;font-weight:bold;white-space:pre-wrap';
+        document.querySelector('.top-sticky').append(annBar);
+        let annUnsub = null;
+
+        const toolBtn = document.createElement('button');
+        toolBtn.textContent = '🧰 管理工具';
+        toolBtn.style.cssText = 'display:none;background:#2c3e50;border:0;color:#fff;cursor:pointer';
+        document.querySelector('.banner-btns').append(toolBtn);
+
+        const toolBox = document.createElement('div');
+        toolBox.style.cssText = 'display:none;position:fixed;inset:0;background:#0009;z-index:200;align-items:center;justify-content:center';
+        toolBox.innerHTML = '<div style="background:#fff;color:#222;border-radius:10px;padding:18px;width:92%;max-width:460px;max-height:85vh;overflow:auto"><h3>🧰 管理工具</h3><p id="at-stats" style="margin:8px 0"></p><button id="at-ann">📢 發布公告</button> <button id="at-clear">清除公告</button> <button id="at-cast">📣 全服廣播</button> <button id="at-lock"></button> <button id="at-csv">⬇ 匯出名單</button><p style="margin:10px 0 4px;font-size:12px;color:#888;font-weight:bold">⚙️ 進階管理</p><button id="at-maint"></button> <button id="at-aqreset">🐟 清空水族缸</button> <button id="at-wipeall">🧹 清空大廳全部訊息</button> <button id="at-airdrop">🎁 全員發放金幣</button> <button id="at-backup">📦 匯出資料庫備份</button><input id="at-find" placeholder="搜尋暱稱" style="width:100%;padding:8px;margin-top:10px"><div id="at-list"></div><button id="at-close" style="width:100%;margin-top:12px">關閉</button></div>';
+        document.body.append(toolBox);
+        const at = id => toolBox.querySelector('#' + id);
+
+        async function adminDo(fn) {
+            if (!isAdmin) return;
+            try { await fn(); toast('完成 ✅'); setTimeout(renderTools, 300); }
+            catch (e) { toast('失敗：' + e.message); }
+        }
+        function renderTools() {
+            const list = Object.entries(allUsersData).filter(([, u]) => u.nickname);
+            const now = Date.now();
+            at('at-stats').textContent = `總人數 ${list.length}｜上線 ${list.filter(([, u]) => u.status === 'online').length}｜封禁 ${list.filter(([, u]) => u.bannedUntil > now).length}｜禁言 ${list.filter(([, u]) => u.mutedUntil > now).length}｜VIP ${list.filter(([, u]) => u.vip).length}`;
+            at('at-list').innerHTML = '';
+            for (const [uid, u] of list) {
+                if (uid === myUid || !String(u.nickname).includes(at('at-find').value.trim())) continue;
+                const muted = u.mutedUntil > now;
+                const row = document.createElement('div');
+                row.style.cssText = 'flex-wrap:wrap;display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #eee';
+                const name = document.createElement('span');
+                name.style.flex = '1';
+                name.textContent = (muted ? '🔇 ' : '') + (u.vip ? '👑 ' : '') + u.nickname;
+                const mute = document.createElement('button');
+                mute.textContent = muted ? '解除禁言' : '🔇 禁言';
+                mute.onclick = () => {
+                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                    const m = muted ? 0 : Math.trunc(Number(prompt('禁言幾分鐘？', '60')));
+                    if (!muted && !(m > 0)) return;
+                    adminDo(() => set(ref(db, `users/${uid}/mutedUntil`), muted ? null : Date.now() + m * 60000));
+                };
+                gate(mute, 2);
+                const out = document.createElement('button');
+                out.textContent = '🚪 登出';
+                out.onclick = () => {
+                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                    if (confirm(`強制登出「${u.nickname}」？`)) adminDo(() => set(ref(db, `users/${uid}/kickAt`), Date.now()));
+                };
+                gate(out, 2);
+                const wipe = document.createElement('button');
+                wipe.textContent = '🧹 刪大廳訊息';
+                wipe.onclick = () => {
+                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                    if (!confirm(`刪除「${u.nickname}」在公共聊天室的所有訊息？無法復原。`)) return;
+                    adminDo(async () => {
+                        const snap = await get(ref(db, 'chats/public_lobby/messages'));
+                        const del = {};
+                        snap.forEach(c => { if (c.val().senderId === uid) del[c.key] = null; });
+                        if (Object.keys(del).length) await update(ref(db, 'chats/public_lobby/messages'), del);
+                    });
+                };
+                gate(wipe, 3);
+                const coin = document.createElement('button');
+                coin.textContent = '💰 金幣';
+                coin.onclick = () => {
+                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                    const n = Math.trunc(Number(prompt(`給「${u.nickname}」多少金幣？（負數為扣除）`)));
+                    if (!n || !Number.isFinite(n)) return;
+                    adminDo(() => runTransaction(ref(db, `shooter/saves/${uid}/money`), c => Math.max(0, (Number(c) || 0) + n)));
+                };
+                gate(coin, 3);
+                const isVip = !!u.vip;
+                const vip = document.createElement('button');
+                vip.textContent = isVip ? '👑 取消VIP' : '👑 設為VIP';
+                vip.onclick = () => {
+                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                    adminDo(() => set(ref(db, `users/${uid}/vip`), isVip ? null : true));
+                };
+                gate(vip, 2);
+
+                const rename = document.createElement('button');
+                rename.textContent = '✏️ 改暱稱';
+                rename.onclick = () => {
+                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                    const nn = (prompt(`將「${u.nickname}」的顯示暱稱改為？\n（僅變更顯示用暱稱，不影響登入帳號）`, u.nickname) || '').trim();
+                    if (!nn || nn === u.nickname) return;
+                    if (nn.includes('@')) { toast('暱稱不能包含 @ 符號'); return; }
+                    adminDo(() => set(ref(db, `users/${uid}/nickname`), nn.slice(0, 30)));
+                };
+                gate(rename, 2);
+
+                const resetSocial = document.createElement('button');
+                resetSocial.textContent = '🧯 清空社交';
+                resetSocial.onclick = () => {
+                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                    if (!confirm(`確定要清空「${u.nickname}」的好友清單與所有邀請紀錄嗎？`)) return;
+                    adminDo(() => update(ref(db, `users/${uid}`), { friends: null, requests: null }));
+                };
+                gate(resetSocial, 3);
+
+                const leaveGroups = document.createElement('button');
+                leaveGroups.textContent = '🏃 退出所有群組';
+                leaveGroups.onclick = () => {
+                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                    if (!confirm(`確定要讓「${u.nickname}」退出所有群組嗎？`)) return;
+                    adminDo(async () => {
+                        const gids = Object.keys(u.groups || {});
+                        for (const gid of gids) { await remove(ref(db, `chats/${gid}/info/members/${uid}`)); }
+                        await set(ref(db, `users/${uid}/groups`), null);
+                    });
+                };
+                gate(leaveGroups, 3);
+
+                const resetSave = document.createElement('button');
+                resetSave.textContent = '🎮 重置遊戲存檔';
+                resetSave.onclick = () => {
+                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                    if (!confirm(`確定要重置「${u.nickname}」的射擊遊戲存檔（含金幣、等級等）嗎？無法復原。`)) return;
+                    adminDo(() => remove(ref(db, `shooter/saves/${uid}`)));
+                };
+                gate(resetSave, 3);
+
+                row.append(name, mute, coin, out, wipe, vip, rename, resetSocial, leaveGroups, resetSave);
+                at('at-list').append(row);
+            }
+        }
+        function applyToolGates() {
+            gate(at('at-ann'), 1); gate(at('at-clear'), 1); gate(at('at-cast'), 1);
+            gate(at('at-csv'), 1); gate(at('at-backup'), 1);
+            gate(at('at-lock'), 2); gate(at('at-maint'), 2);
+            gate(at('at-aqreset'), 3); gate(at('at-wipeall'), 3); gate(at('at-airdrop'), 3);
+        }
+        toolBtn.onclick = () => { if (!isAdmin) return; renderTools(); applyToolGates(); toolBox.style.display = 'flex'; };
+        at('at-close').onclick = () => toolBox.style.display = 'none';
+        at('at-ann').onclick = () => {
+            if (!lvlOK(1)) return toast('🔒 需要 Lv.1 以上管理員權限');
+            const t = (prompt('公告內容') || '').trim();
+            if (t) adminDo(() => set(ref(db, 'settings/announcement'), t.slice(0, 200)));
+        };
+        at('at-clear').onclick = () => { if (!lvlOK(1)) return toast('🔒 需要 Lv.1 以上管理員權限'); adminDo(() => set(ref(db, 'settings/announcement'), null)); };
+
+        let lobbyLocked = false, lockUnsub = null, kickUnsub = null, castUnsub = null, maintUnsub = null;
+        at('at-cast').onclick = () => {
+            if (!lvlOK(1)) return toast('🔒 需要 Lv.1 以上管理員權限');
+            const t = (prompt('廣播內容（目前在線的人會立刻看到）') || '').trim();
+            if (t) adminDo(() => set(ref(db, 'settings/broadcast'), { text: t.slice(0, 200), id: push(ref(db, 'settings')).key }));
+        };
+        at('at-find').oninput = renderTools;
+        at('at-lock').onclick = () => { if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限'); adminDo(() => set(ref(db, 'settings/lobbyLocked'), !lobbyLocked)); };
+        at('at-csv').onclick = () => {
+            if (!lvlOK(1)) return toast('🔒 需要 Lv.1 以上管理員權限');
+            const q = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+            const rows = Object.values(allUsersData).filter(u => u.nickname).map(u => [u.nickname, u.status || 'offline', u.lastSeen ? new Date(u.lastSeen).toLocaleString() : ''].map(q).join(','));
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff暱稱,狀態,最後上線\n' + rows.join('\n')], { type: 'text/csv' }));
+            a.download = 'users.csv'; a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        };
+
+        let maintenanceMode = false;
+        at('at-maint').onclick = () => {
+            if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+            if (!confirm(maintenanceMode ? '確定要解除維護模式嗎？' : '⚠️ 確定要開啟維護模式嗎？目前在線的非管理員將會被立刻登出，且無法再登入。')) return;
+            adminDo(() => set(ref(db, 'settings/maintenanceMode'), !maintenanceMode));
+        };
+        at('at-aqreset').onclick = () => {
+            if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+            if (!confirm('⚠️ 確定要清空整個水族缸（所有人的魚）嗎？無法復原。')) return;
+            adminDo(() => remove(ref(db, 'aquarium/fishes')));
+        };
+        at('at-wipeall').onclick = () => {
+            if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+            if (!confirm('⚠️ 確定要清空公共聊天室「全部」訊息（所有人的）嗎？無法復原。')) return;
+            adminDo(() => remove(ref(db, 'chats/public_lobby/messages')));
+        };
+        at('at-airdrop').onclick = () => {
+            if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+            const n = Math.trunc(Number(prompt('要發放多少金幣給「所有玩家」？（負數為統一扣除）')));
+            if (!n || !Number.isFinite(n)) return;
+            const uids = Object.keys(allUsersData).filter(uid => allUsersData[uid].nickname);
+            if (!confirm(`確定要對全部 ${uids.length} 位玩家套用 ${n > 0 ? '+' : ''}${n} 金幣嗎？`)) return;
+            adminDo(async () => {
+                for (const uid of uids) {
+                    await runTransaction(ref(db, `shooter/saves/${uid}/money`), c => Math.max(0, (Number(c) || 0) + n));
+                }
+            });
+        };
+        at('at-backup').onclick = async () => {
+            if (!lvlOK(1)) return toast('🔒 需要 Lv.1 以上管理員權限');
+            try {
+                const snap = await get(ref(db, '/'));
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([JSON.stringify(snap.val() || {}, null, 2)], { type: 'application/json' }));
+                a.download = `backup_${Date.now()}.json`; a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                toast('✅ 備份已下載');
+            } catch (e) { toast('備份失敗：' + e.message); }
+        };
+
+        onAuthStateChanged(auth, user => {
+            if (lockUnsub) { lockUnsub(); lockUnsub = null; }
+            if (kickUnsub) { kickUnsub(); kickUnsub = null; }
+            if (castUnsub) { castUnsub(); castUnsub = null; }
+            if (maintUnsub) { maintUnsub(); maintUnsub = null; }
+            if (user) {
+                let lastId;
+                castUnsub = onValue(ref(db, 'settings/broadcast'), snap => {
+                    const v = snap.val();
+                    if (lastId !== undefined && v && v.id !== lastId) toast('📣 全服廣播：' + v.text, 10000);
+                    lastId = v ? v.id : null;
+                }, () => {});
+            }
+            if (user) {
+                lockUnsub = onValue(ref(db, 'settings/lobbyLocked'), snap => {
+                    lobbyLocked = snap.val() === true;
+                    at('at-lock').textContent = lobbyLocked ? '🔓 解鎖大廳' : '🔒 鎖定大廳';
+                }, () => {});
+                let first;
+                kickUnsub = onValue(ref(db, `users/${user.uid}/kickAt`), snap => {
+                    const v = snap.val();
+                    if (first !== undefined && v && v !== first) { toast('你已被管理員登出'); logoutBtn.click(); }
+                    first = v;
+                }, () => {});
+                maintUnsub = onValue(ref(db, 'settings/maintenanceMode'), snap => {
+                    maintenanceMode = snap.val() === true;
+                    at('at-maint').textContent = maintenanceMode ? '🛠 維護中（點此解除）' : '🛠 開啟維護模式';
+                    if (maintenanceMode && !isAdmin) { toast('🛠 系統維護中，請稍後再試'); logoutBtn.click(); }
+                }, () => {});
+            }
+            toolBtn.style.display = user && isAdmin ? 'inline-block' : 'none';
+            toolBox.style.display = 'none';
+            if (annUnsub) { annUnsub(); annUnsub = null; }
+            annBar.style.display = 'none';
+            if (!user) return;
+            annUnsub = onValue(ref(db, 'settings/announcement'), snap => {
+                const t = snap.val();
+                annBar.textContent = t ? '📢 ' + t : '';
+                annBar.style.display = t ? 'block' : 'none';
+            }, () => {});
+        });
     </script>
 
 <script>
