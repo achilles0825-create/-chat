@@ -3971,110 +3971,160 @@ aButton.onclick=()=>{if(!isAdmin||!myUid)return;aClose();aOverlay.style.display=
             catch (e) { toast('失敗：' + e.message); }
         }
         function renderTools() {
-            const list = Object.entries(allUsersData).filter(([, u]) => u.nickname);
+            const list = Object.entries(allUsersData).filter(([uid, u]) => u.nickname && uid !== myUid && String(u.nickname).includes(at('at-find').value.trim()));
             const now = Date.now();
-            at('at-stats').textContent = `總人數 ${list.length}｜上線 ${list.filter(([, u]) => u.status === 'online').length}｜封禁 ${list.filter(([, u]) => u.bannedUntil > now).length}｜禁言 ${list.filter(([, u]) => u.mutedUntil > now).length}｜VIP ${list.filter(([, u]) => u.vip).length}`;
-            at('at-list').innerHTML = '';
-            for (const [uid, u] of list) {
-                if (uid === myUid || !String(u.nickname).includes(at('at-find').value.trim())) continue;
-                const muted = u.mutedUntil > now;
-                const row = document.createElement('div');
-                row.style.cssText = 'flex-wrap:wrap;display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #eee';
-                const name = document.createElement('span');
-                name.style.flex = '1';
-                name.textContent = (muted ? '🔇 ' : '') + (u.vip ? '👑 ' : '') + u.nickname;
-                const mute = document.createElement('button');
-                mute.textContent = muted ? '解除禁言' : '🔇 禁言';
-                mute.onclick = () => {
-                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
-                    const m = muted ? 0 : Math.trunc(Number(prompt('禁言幾分鐘？', '60')));
-                    if (!muted && !(m > 0)) return;
-                    adminDo(() => set(ref(db, `users/${uid}/mutedUntil`), muted ? null : Date.now() + m * 60000));
-                };
-                gate(mute, 2);
-                const out = document.createElement('button');
-                out.textContent = '🚪 登出';
-                out.onclick = () => {
-                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
-                    if (confirm(`強制登出「${u.nickname}」？`)) adminDo(() => set(ref(db, `users/${uid}/kickAt`), Date.now()));
-                };
-                gate(out, 2);
-                const wipe = document.createElement('button');
-                wipe.textContent = '🧹 刪大廳訊息';
-                wipe.onclick = () => {
-                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
-                    if (!confirm(`刪除「${u.nickname}」在公共聊天室的所有訊息？無法復原。`)) return;
-                    adminDo(async () => {
-                        const snap = await get(ref(db, 'chats/public_lobby/messages'));
-                        const del = {};
-                        snap.forEach(c => { if (c.val().senderId === uid) del[c.key] = null; });
-                        if (Object.keys(del).length) await update(ref(db, 'chats/public_lobby/messages'), del);
-                    });
-                };
-                gate(wipe, 3);
-                const coin = document.createElement('button');
-                coin.textContent = '💰 金幣';
-                coin.onclick = () => {
-                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
-                    const n = Math.trunc(Number(prompt(`給「${u.nickname}」多少金幣？（負數為扣除）`)));
-                    if (!n || !Number.isFinite(n)) return;
-                    adminDo(() => runTransaction(ref(db, `shooter/saves/${uid}/money`), c => Math.max(0, (Number(c) || 0) + n)));
-                };
-                gate(coin, 3);
-                const isVip = !!u.vip;
-                const vip = document.createElement('button');
-                vip.textContent = isVip ? '👑 取消VIP' : '👑 設為VIP';
-                vip.onclick = () => {
-                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
-                    adminDo(() => set(ref(db, `users/${uid}/vip`), isVip ? null : true));
-                };
-                gate(vip, 2);
+            const all = Object.entries(allUsersData).filter(([, u]) => u.nickname);
+            at('at-stats').textContent = `總人數 ${all.length}｜上線 ${all.filter(([, u]) => u.status === 'online').length}｜封禁 ${all.filter(([, u]) => u.bannedUntil > now).length}｜禁言 ${all.filter(([, u]) => u.mutedUntil > now).length}｜VIP ${all.filter(([, u]) => u.vip).length}`;
 
-                const rename = document.createElement('button');
-                rename.textContent = '✏️ 改暱稱';
-                rename.onclick = () => {
-                    if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
-                    const nn = (prompt(`將「${u.nickname}」的顯示暱稱改為？\n（僅變更顯示用暱稱，不影響登入帳號）`, u.nickname) || '').trim();
-                    if (!nn || nn === u.nickname) return;
-                    if (nn.includes('@')) { toast('暱稱不能包含 @ 符號'); return; }
-                    adminDo(() => set(ref(db, `users/${uid}/nickname`), nn.slice(0, 30)));
-                };
-                gate(rename, 2);
+            const listDiv = at('at-list');
+            const prevUid = listDiv.dataset.selectedUid;
+            listDiv.innerHTML = '';
 
-                const resetSocial = document.createElement('button');
-                resetSocial.textContent = '🧯 清空社交';
-                resetSocial.onclick = () => {
-                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
-                    if (!confirm(`確定要清空「${u.nickname}」的好友清單與所有邀請紀錄嗎？`)) return;
-                    adminDo(() => update(ref(db, `users/${uid}`), { friends: null, requests: null }));
-                };
-                gate(resetSocial, 3);
-
-                const leaveGroups = document.createElement('button');
-                leaveGroups.textContent = '🏃 退出所有群組';
-                leaveGroups.onclick = () => {
-                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
-                    if (!confirm(`確定要讓「${u.nickname}」退出所有群組嗎？`)) return;
-                    adminDo(async () => {
-                        const gids = Object.keys(u.groups || {});
-                        for (const gid of gids) { await remove(ref(db, `chats/${gid}/info/members/${uid}`)); }
-                        await set(ref(db, `users/${uid}/groups`), null);
-                    });
-                };
-                gate(leaveGroups, 3);
-
-                const resetSave = document.createElement('button');
-                resetSave.textContent = '🎮 重置遊戲存檔';
-                resetSave.onclick = () => {
-                    if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
-                    if (!confirm(`確定要重置「${u.nickname}」的射擊遊戲存檔（含金幣、等級等）嗎？無法復原。`)) return;
-                    adminDo(() => remove(ref(db, `shooter/saves/${uid}`)));
-                };
-                gate(resetSave, 3);
-
-                row.append(name, mute, coin, out, wipe, vip, rename, resetSocial, leaveGroups, resetSave);
-                at('at-list').append(row);
+            if (list.length === 0) {
+                listDiv.textContent = '（沒有符合的玩家）';
+                return;
             }
+
+            // 玩家切換下拉選單（原本的名字欄位，改成可以換玩家）
+            const select = document.createElement('select');
+            select.id = 'at-player-select';
+            select.style.cssText = 'width:100%;padding:10px;margin:8px 0 4px;font-size:15px;border:1px solid #ccc;border-radius:6px';
+            for (const [uid, u] of list) {
+                const opt = document.createElement('option');
+                opt.value = uid;
+                const muted = u.mutedUntil > now;
+                opt.textContent = (muted ? '🔇 ' : '') + (u.vip ? '👑 ' : '') + u.nickname;
+                select.appendChild(opt);
+            }
+            if (prevUid && list.some(([uid]) => uid === prevUid)) select.value = prevUid;
+            listDiv.dataset.selectedUid = select.value;
+
+            const info = document.createElement('p');
+            info.style.cssText = 'font-size:12px;color:#888;margin:0 0 8px';
+
+            function curUser() { return { uid: select.value, u: allUsersData[select.value] || {} }; }
+            function refreshInfo() {
+                const { u } = curUser();
+                const bits = [u.status === 'online' ? '🟢 上線' : '⚪ 離線'];
+                if (u.mutedUntil > Date.now()) bits.push('🔇 禁言中');
+                if (u.bannedUntil > Date.now()) bits.push('🚫 封禁中');
+                if (u.vip) bits.push('👑 VIP');
+                info.textContent = bits.join('｜');
+            }
+            select.onchange = () => { listDiv.dataset.selectedUid = select.value; refreshInfo(); };
+
+            const row = document.createElement('div');
+            row.style.cssText = 'flex-wrap:wrap;display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #eee';
+
+            const mute = document.createElement('button');
+            mute.onclick = () => {
+                if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                const { uid, u } = curUser();
+                const muted = u.mutedUntil > Date.now();
+                const m = muted ? 0 : Math.trunc(Number(prompt('禁言幾分鐘？', '60')));
+                if (!muted && !(m > 0)) return;
+                adminDo(() => set(ref(db, `users/${uid}/mutedUntil`), muted ? null : Date.now() + m * 60000));
+            };
+            gate(mute, 2);
+
+            const out = document.createElement('button');
+            out.textContent = '🚪 登出';
+            out.onclick = () => {
+                if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                const { uid, u } = curUser();
+                if (confirm(`強制登出「${u.nickname}」？`)) adminDo(() => set(ref(db, `users/${uid}/kickAt`), Date.now()));
+            };
+            gate(out, 2);
+
+            const wipe = document.createElement('button');
+            wipe.textContent = '🧹 刪大廳訊息';
+            wipe.onclick = () => {
+                if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                const { uid, u } = curUser();
+                if (!confirm(`刪除「${u.nickname}」在公共聊天室的所有訊息？無法復原。`)) return;
+                adminDo(async () => {
+                    const snap = await get(ref(db, 'chats/public_lobby/messages'));
+                    const del = {};
+                    snap.forEach(c => { if (c.val().senderId === uid) del[c.key] = null; });
+                    if (Object.keys(del).length) await update(ref(db, 'chats/public_lobby/messages'), del);
+                });
+            };
+            gate(wipe, 3);
+
+            const coin = document.createElement('button');
+            coin.textContent = '💰 金幣';
+            coin.onclick = () => {
+                if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                const { uid, u } = curUser();
+                const n = Math.trunc(Number(prompt(`給「${u.nickname}」多少金幣？（負數為扣除）`)));
+                if (!n || !Number.isFinite(n)) return;
+                adminDo(() => runTransaction(ref(db, `shooter/saves/${uid}/money`), c => Math.max(0, (Number(c) || 0) + n)));
+            };
+            gate(coin, 3);
+
+            const vip = document.createElement('button');
+            vip.onclick = () => {
+                if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                const { uid, u } = curUser();
+                adminDo(() => set(ref(db, `users/${uid}/vip`), u.vip ? null : true));
+            };
+            gate(vip, 2);
+
+            const rename = document.createElement('button');
+            rename.textContent = '✏️ 改暱稱';
+            rename.onclick = () => {
+                if (!lvlOK(2)) return toast('🔒 需要 Lv.2 以上管理員權限');
+                const { uid, u } = curUser();
+                const nn = (prompt(`將「${u.nickname}」的顯示暱稱改為？\n（僅變更顯示用暱稱，不影響登入帳號）`, u.nickname) || '').trim();
+                if (!nn || nn === u.nickname) return;
+                if (nn.includes('@')) { toast('暱稱不能包含 @ 符號'); return; }
+                adminDo(() => set(ref(db, `users/${uid}/nickname`), nn.slice(0, 30)));
+            };
+            gate(rename, 2);
+
+            const resetSocial = document.createElement('button');
+            resetSocial.textContent = '🧯 清空社交';
+            resetSocial.onclick = () => {
+                if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                const { uid, u } = curUser();
+                if (!confirm(`確定要清空「${u.nickname}」的好友清單與所有邀請紀錄嗎？`)) return;
+                adminDo(() => update(ref(db, `users/${uid}`), { friends: null, requests: null }));
+            };
+            gate(resetSocial, 3);
+
+            const leaveGroups = document.createElement('button');
+            leaveGroups.textContent = '🏃 退出所有群組';
+            leaveGroups.onclick = () => {
+                if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                const { uid, u } = curUser();
+                if (!confirm(`確定要讓「${u.nickname}」退出所有群組嗎？`)) return;
+                adminDo(async () => {
+                    const gids = Object.keys(u.groups || {});
+                    for (const gid of gids) { await remove(ref(db, `chats/${gid}/info/members/${uid}`)); }
+                    await set(ref(db, `users/${uid}/groups`), null);
+                });
+            };
+            gate(leaveGroups, 3);
+
+            const resetSave = document.createElement('button');
+            resetSave.textContent = '🎮 重置遊戲存檔';
+            resetSave.onclick = () => {
+                if (!lvlOK(3)) return toast('🔒 需要 Lv.3 以上管理員權限');
+                const { uid, u } = curUser();
+                if (!confirm(`確定要重置「${u.nickname}」的射擊遊戲存檔（含金幣、等級等）嗎？無法復原。`)) return;
+                adminDo(() => remove(ref(db, `shooter/saves/${uid}`)));
+            };
+            gate(resetSave, 3);
+
+            row.append(mute, coin, out, wipe, vip, rename, resetSocial, leaveGroups, resetSave);
+            listDiv.append(select, info, row);
+            refreshInfo();
+            setMuteBtnLabel();
+            setVipBtnLabel();
+
+            function setMuteBtnLabel() { mute.textContent = curUser().u.mutedUntil > Date.now() ? '解除禁言' : '🔇 禁言'; }
+            function setVipBtnLabel() { vip.textContent = curUser().u.vip ? '👑 取消VIP' : '👑 設為VIP'; }
+            select.addEventListener('change', () => { setMuteBtnLabel(); setVipBtnLabel(); });
         }
         function applyToolGates() {
             gate(at('at-ann'), 1); gate(at('at-clear'), 1); gate(at('at-cast'), 1);
