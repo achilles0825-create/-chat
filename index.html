@@ -844,6 +844,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
                 if (typeof until === 'number' && until > Date.now()) {
                     const days = Math.max(1, Math.ceil((until - Date.now()) / 86400000));
                     showError(`🚫 您的帳號已被管理員封禁，將於 ${formatBanUntil(until)}（約 ${days} 天後）解除封禁。`);
+                    stopPresence();
                     signOut(auth);
                 }
             });
@@ -1005,10 +1006,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
         logoutBtn.addEventListener('click', () => {
             isAdmin = false;
             adminLevel = 0;
-            if (myUid) {
-                set(ref(db, `users/${myUid}/status`), 'offline');
-                set(ref(db, `users/${myUid}/lastSeen`), serverTimestamp());
-            }
+            stopPresence();
             closeShooter();
             signOut(auth);
         });
@@ -1036,10 +1034,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
                 aquariumWindow.style.display = 'none';
                 shooterWindow.style.display = 'none';
 
-                const myStatusRef = ref(db, `users/${myUid}/status`);
-                set(myStatusRef, 'online');
-                onDisconnect(myStatusRef).set('offline');
-                onDisconnect(ref(db, `users/${myUid}/lastSeen`)).set(serverTimestamp());
+                startPresence(myUid);
 
                 updateRegistrationUI();
                 watchForcePasswordReset(myUid);
@@ -1052,6 +1047,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
                 listenForDeleteResults();
                 publicChatItem.dataset.room = 'public_lobby'; watchUnread('public_lobby');
             } else {
+                if (presence) { presence.detach(); presence = null; }
                 myUid = null; myNickname = null; currentChat = null;
                 updateRegistrationUI();
                 if (forceResetUnsub) { forceResetUnsub(); forceResetUnsub = null; }
@@ -1073,6 +1069,58 @@ body.dark .side-card .list-item{border-color:#2a3246}
                 drOverlay.style.display = 'none';
             }
         });
+
+        // ===== 上線狀態同步 =====
+        let presence = null;
+
+        function startPresence(uid) {
+            if (presence) presence.detach();
+            const statusRef = ref(db, `users/${uid}/status`);
+            const lastSeenRef = ref(db, `users/${uid}/lastSeen`);
+            let connected = false;
+
+            const goOnline = async () => {
+                if (!connected || !presence || presence.uid !== uid) return;
+                try {
+                    // 先登記「斷線時要做什麼」，再寫上線；每次重新連線都要重新登記
+                    await onDisconnect(statusRef).set('offline');
+                    await onDisconnect(lastSeenRef).set(serverTimestamp());
+                    if (presence && presence.uid === uid) await set(statusRef, 'online');
+                } catch (e) { console.warn('上線狀態同步失敗', e); }
+            };
+            const onWake = () => { if (document.visibilityState === 'visible') goOnline(); };
+            const offs = [];
+            presence = {
+                uid, statusRef, lastSeenRef,
+                detach() {
+                    offs.forEach(off => off());
+                    document.removeEventListener('visibilitychange', onWake);
+                    window.removeEventListener('pageshow', onWake);
+                    window.removeEventListener('online', onWake);
+                }
+            };
+            offs.push(onValue(ref(db, '.info/connected'), snap => {
+                connected = snap.val() === true;
+                goOnline();
+            }));
+            // 其他分頁或裝置關閉時會把狀態寫成離線；只要這裡還開著就改回上線
+            offs.push(onValue(statusRef, snap => { if (snap.val() === 'offline') goOnline(); }));
+            document.addEventListener('visibilitychange', onWake);
+            window.addEventListener('pageshow', onWake);
+            window.addEventListener('online', onWake);
+        }
+
+        // 主動登出：要在 signOut 之前呼叫，否則沒有權限寫入
+        function stopPresence() {
+            if (!presence) return;
+            const { statusRef, lastSeenRef, detach } = presence;
+            detach();
+            presence = null;
+            onDisconnect(statusRef).cancel().catch(() => {});
+            onDisconnect(lastSeenRef).cancel().catch(() => {});
+            set(statusRef, 'offline').catch(() => {});
+            set(lastSeenRef, serverTimestamp()).catch(() => {});
+        }
 
         function listenAllUserStatuses() {
             const unsub = onValue(ref(db, 'users'), (snapshot) => {
