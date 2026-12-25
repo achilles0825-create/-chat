@@ -2050,6 +2050,38 @@ body.dark .side-card .list-item{border-color:#2a3246}
             ensureOlder();
         }
 
+        // ---------- 日期分隔線 ----------
+        function dayLabel(d) {
+            const now = new Date();
+            const diff = Math.round((new Date(now).setHours(0,0,0,0) - new Date(d).setHours(0,0,0,0)) / 86400000);
+            if (diff === 0) return '今天';
+            if (diff === 1) return '昨天';
+            const year = d.getFullYear() === now.getFullYear() ? '' : `${d.getFullYear()}年`;
+            return `${year}${d.getMonth() + 1}月${d.getDate()}日（${'日一二三四五六'[d.getDay()]}）`;
+        }
+        const dateObserver = new MutationObserver(refreshDates);
+        function refreshDates() {
+            dateObserver.disconnect(); // 避免自己觸發自己
+            const atBottom = messagesDiv.scrollHeight - messagesDiv.scrollTop - messagesDiv.clientHeight < 80;
+            messagesDiv.querySelectorAll('.date-sep').forEach(e => e.remove());
+            let last = '';
+            messagesDiv.querySelectorAll('.message').forEach(m => {
+                const ts = Number(m.dataset.ts);
+                if (!ts) return;
+                const d = new Date(ts);
+                if (d.toDateString() === last) return;
+                last = d.toDateString();
+                const sep = document.createElement('div');
+                sep.className = 'date-sep';
+                sep.textContent = dayLabel(d);
+                sep.style.cssText = 'align-self:center;flex-shrink:0;background:#0003;color:#fff;border-radius:12px;padding:3px 12px;font-size:13px';
+                m.before(sep);
+            });
+            if (atBottom) messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            dateObserver.observe(messagesDiv, { childList: true });
+        }
+        dateObserver.observe(messagesDiv, { childList: true });
+
         function updateMessagesStatusUI() {
             const messages = messagesDiv.querySelectorAll('.message');
             messages.forEach(msg => {
