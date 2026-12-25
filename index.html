@@ -2277,6 +2277,33 @@ chatWindow.append(emojiPanel);
 emojiBtn.onclick = () => { emojiPanel.style.display = emojiPanel.style.display === 'flex' ? 'none' : 'flex'; };
 document.getElementById('file-btn').after(emojiBtn);
 
+// ---------- 自訂表情 ----------
+function myEmojis() { try { return JSON.parse(localStorage.getItem('emo_' + myUid)) || []; } catch (e) { return []; } }
+function editEmoji() {
+  const v = (prompt('貼上一個表情即可新增；輸入已加過的表情則刪除') || '').trim();
+  if (!v) return;
+  if (v.length > 16 || /[.#$\[\]\/\sA-Za-z0-9]/.test(v) || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(v)) return toast('請只輸入一個表情符號');
+  let list = myEmojis();
+  if (list.includes(v)) { if (!confirm('刪除 ' + v + '？')) return; list = list.filter(x => x !== v); }
+  else list = [...list, v].slice(-30);
+  try { localStorage.setItem('emo_' + myUid, JSON.stringify(list)); } catch (e) { return toast('這個瀏覽器無法儲存'); }
+  renderMyEmojis(); toast('已更新表情');
+}
+function renderMyEmojis() {
+  emojiPanel.querySelectorAll('.my-emo').forEach(e => e.remove());
+  const before = emojiPanel.querySelector('#sticker-box');
+  for (const v of [...myEmojis(), '＋']) {
+    const s = document.createElement('span'); s.className = 'my-emo'; s.textContent = v;
+    s.onclick = v === '＋' ? editEmoji : () => { messageInput.value += v; messageInput.focus(); };
+    emojiPanel.insertBefore(s, before);
+  }
+}
+emojiBtn.addEventListener('click', () => {
+  renderMyEmojis();
+  const stickerOn = emojiPanel.querySelector('#sticker-box')?.style.display === 'flex';
+  if (stickerOn) emojiPanel.querySelectorAll('.my-emo').forEach(e => e.style.display = 'none');
+});
+
 // ---------- 圖片壓縮 ----------
 async function compressImage(file, max = 1280, q = 0.8) {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
@@ -2622,10 +2649,20 @@ body.dark .react-chip.mine{background:#34507f}`;
                 b.onclick = () => toggleReact(id, emo, mine); bar.append(b);
             }
             const pick = document.createElement('div'); pick.className = 'react-pick';
-            REACTS.forEach(e => {
+            [...new Set([...REACTS, ...myEmojis()])].forEach(e => {
                 const b = document.createElement('button'); b.textContent = e;
                 b.onclick = () => toggleReact(id, e, !!(rx[e] && rx[e][myUid])); pick.append(b);
             });
+            const more = document.createElement('button'); more.textContent = '＋'; more.title = '新增我的表情';
+            more.onclick = () => {
+                editEmoji();
+                pick.querySelectorAll('.mine-add').forEach(x => x.remove());
+                myEmojis().filter(e => !REACTS.includes(e)).forEach(e => {
+                    const b = document.createElement('button'); b.textContent = e; b.className = 'mine-add';
+                    b.onclick = () => toggleReact(id, e, !!(rx[e] && rx[e][myUid])); more.before(b);
+                });
+            };
+            pick.append(more); pick.style.flexWrap = 'wrap'; pick.style.width = 'max-content'; pick.style.maxWidth = '240px';
             wrapper.append(bar, pick);
         }
 
