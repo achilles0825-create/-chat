@@ -273,6 +273,13 @@ body.dark .browse-btn{background:#232b3d;color:#e5e9f0;border-color:#3a4560}
 body.dark #group-list:empty::before,body.dark #friend-list:empty::before{color:#9aa5b8}
 body.dark .side-card .list-item{border-color:#2a3246}
 </style><style>.modal-box input[type=checkbox]{width:18px;height:18px;margin:0;padding:0;flex-shrink:0}.friend-checkbox-list label{padding:6px 4px;white-space:nowrap}#invite-modal-overlay .modal-box{height:auto;max-height:80%}#invite-friend-list{min-height:0}</style>
+<style>
+#sh-wrap{min-height:0}
+#shooter-window .chat-header{flex-wrap:wrap}
+#sh-weapons{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+#sh-weapons button{min-height:48px;font-size:13px;touch-action:manipulation}
+@media (max-width:500px){#sh-weapons{display:grid;grid-template-columns:repeat(3,1fr)}#sh-weapons button{min-height:42px}}
+</style>
 </head>
 <body>
 
@@ -3414,19 +3421,22 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
 
         async function sLoadSave() {
             try {
-                const snap = await get(ref(db, `shooter/saves/${myUid}`));
-                const d = snap.val();
+                const d = (await get(ref(db, `shooter/saves/${myUid}`))).val();
                 if (d) {
                     G.money = Number(d.money) || 0;
                     if (d.wl) for (const k of WORDER) G.wl[k] = Math.max(1, Number(d.wl[k]) || 1);
                     if (d.eq) { G.eq.armor = Number(d.eq.armor) || 0; G.eq.speed = Number(d.eq.speed) || 3.5; G.eq.dbl = !!d.eq.dbl; }
                 }
-            } catch (e) { console.warn('讀取槍戰存檔失敗', e); }
+                G.synced = d ? G.money : 0;
+            } catch (e) { G.synced = G.money; console.warn('讀取槍戰存檔失敗', e); }
         }
+        // 金幣只寫入「增減量」，才不會蓋掉聊天、賭場或管理員給的金幣
         function sSave() {
             if (!myUid || !G.dirty) return;
             G.dirty = false;
-            set(ref(db, `shooter/saves/${myUid}`), { money: G.money, wl: G.wl, eq: G.eq }).catch(() => {});
+            const delta = G.money - G.synced; G.synced = G.money;
+            if (delta) runTransaction(ref(db, `shooter/saves/${myUid}/money`), c => Math.max(0, (Number(c) || 0) + delta)).catch(() => {});
+            update(ref(db, `shooter/saves/${myUid}`), { wl: G.wl, eq: G.eq }).catch(() => {});
         }
 
         function sLeaveRoom() {
@@ -3499,7 +3509,10 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             }));
         }
 
-        function sSync() {
+        function sSync(force) {
+            const now = Date.now();
+            if (force !== true && now - (G.lastSync || 0) < 100) return; // 每秒最多 10 次，減少卡頓
+            G.lastSync = now;
             if (!G.joinedCh || !myUid) return;
             set(ref(db, `shooter/rooms/${G.joinedCh}/players/${myUid}`), {
                 x: Math.round(G.me.x), y: Math.round(G.me.y), hp: Math.max(0, Math.round(G.me.hp)),
@@ -3613,7 +3626,9 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
                     G.spawned.add(s);
                     if (G.killSet.has('E_' + s)) continue;
                     if (G.enemies.length >= MAX_ENEMIES) break;
-                    G.enemies.push(sMakeEnemy(s));
+                    const en = sMakeEnemy(s), k = 1 + Math.min(2, G.top / 200);
+                    en.hp = en.maxHp = Math.round(en.maxHp * k);
+                    G.enemies.push(en);
                 }
             }
             if (G.spawned.size > 400) G.spawned = new Set(Array.from(G.spawned).sort((a, b) => b - a).slice(0, 150));
@@ -3639,7 +3654,13 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             me.y = Math.max(0, Math.min(S_H - me.h, me.y));
             if (moved || G.tick % 6 === 0) sSync();
 
-            if (G.shooting && !G.shopOpen && !G.adminOpen) sShoot();
+            let aim = null, best = Infinity;
+            if (G.auto) for (const t of G.boss ? [...G.enemies, G.boss] : G.enemies) {
+                const d = Math.hypot(t.x - me.x, t.y - me.y);
+                if (t.y + t.h > 0 && d < best) { best = d; aim = t; }
+            }
+            if (aim) { G.mouse.x = aim.x + aim.w / 2; G.mouse.y = aim.y + aim.h / 2; }
+            if ((G.shooting || aim) && !G.shopOpen && !G.adminOpen) sShoot();
 
             for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.x += p.vx; p.y += p.vy; if (--p.life <= 0) G.parts.splice(i, 1); }
 
@@ -3673,14 +3694,15 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
                     }
                 }
                 B.atk++;
-                if (B.atk % 30 === 0 && G.bullets.length < MAX_BULLETS) {
-                    const bx = B.x + 40, by = B.y + 40;
-                    const ax = me.x + 15 - bx, ay = me.y + 15 - by, ad = Math.hypot(ax, ay) || 1;
-                    G.bullets.push({ x: bx, y: by, vx: ax / ad * 5, vy: ay / ad * 5, enemy: true, dmg: 18, color: '#ef4444', size: 6 });
+                const rage = B.hp < B.maxHp / 2;
+                if (B.atk % (rage ? 40 : 30) === 0 && G.bullets.length < MAX_BULLETS) {
+                    const bx = B.x + 40, by = B.y + 40, base = Math.atan2(me.y + 15 - by, me.x + 15 - bx);
+                    for (const off of rage ? [-.5, -.25, 0, .25, .5] : [0])
+                        G.bullets.push({ x: bx, y: by, vx: Math.cos(base + off) * 5, vy: Math.sin(base + off) * 5, enemy: true, dmg: rage ? 12 : 18, color: '#ef4444', size: 6 });
                 }
             }
 
-            for (let i = G.bullets.length - 1; i >= 0; i--) {
+        for (let i = G.bullets.length - 1; i >= 0; i--) {
                 const b = G.bullets[i];
                 if (b.life != null && --b.life <= 0) { G.bullets.splice(i, 1); continue; }
                 b.x += b.vx; b.y += b.vy;
@@ -3746,7 +3768,7 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             }
 
             if (me.hp > me.maxHp) me.hp = me.maxHp;
-            if (me.hp <= 0) { G.dead = true; G.respawn = 180; sSync(); }
+            if (me.hp <= 0) { G.dead = true; G.respawn = 180; sSync(true); }
             if (me.inv > 0) me.inv--;
             if (G.fx.inv > 0) { me.inv = Math.max(me.inv, 2); G.fx.inv--; }
             if (G.fx.quick > 0) G.fx.quick--;
@@ -3856,9 +3878,13 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
 
         function sLoop(t) {
             if (!G.running) { G.raf = null; return; }
-            G.frames++;
-            if (t - G.fpsT > 1000) { G.fps = G.frames; G.frames = 0; G.fpsT = t; }
-            try { sUpdate(); sDraw(); } catch (e) { console.error('[shooter]', e); }
+            G.acc = Math.min((G.acc || 0) + t - (G.prev || t), 100); G.prev = t;
+            try {
+                let n = 0;
+                while (G.acc >= 16.6) { sUpdate(); G.acc -= 16.6; n++; }
+                if (n) { sDraw(); G.frames++; }
+                if (t - G.fpsT > 1000) { G.fps = G.frames; G.frames = 0; G.fpsT = t; }
+            } catch (e) { console.error('[shooter]', e); }
             G.raf = requestAnimationFrame(sLoop);
         }
 
@@ -3868,6 +3894,13 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             sFit();
             shAdminBtn.style.display = isAdmin ? 'inline-block' : 'none';
             await sLoadSave();
+            G.prev = 0; G.acc = 0;
+            if (G.moneyUnsub) G.moneyUnsub();
+            G.moneyUnsub = onValue(ref(db, `shooter/saves/${myUid}/money`), snap => {
+                if (snap.val() === null) return;
+                const v = Number(snap.val()) || 0;
+                G.money = v + (G.money - G.synced); G.synced = v;
+            });
             sRenderWeapons();
             sJoin(parseInt(shChannel.value, 10) || 1);
             G.running = true;
@@ -3882,6 +3915,7 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             if (G.hb) { clearInterval(G.hb); G.hb = null; }
             if (G.saveTimer) { clearInterval(G.saveTimer); G.saveTimer = null; }
             G.dirty = true; sSave();
+            if (G.moneyUnsub) { G.moneyUnsub(); G.moneyUnsub = null; }
             sLeaveRoom();
             G.shooting = false; G.keys = {}; G.joy = null;
             G.shopOpen = false; G.adminOpen = false;
@@ -3890,6 +3924,10 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
         }
 
         shooterEntry.addEventListener('click', openShooter);
+        const autoBtn = Object.assign(document.createElement('button'), { className: 'sh-btn', textContent: '🎯 自動：關' });
+        autoBtn.onclick = () => { G.auto = !G.auto; autoBtn.textContent = G.auto ? '🎯 自動：開' : '🎯 自動：關'; autoBtn.blur(); };
+        document.getElementById('sh-shop-btn').before(autoBtn);
+        new ResizeObserver(() => { if (shooterWindow.style.display === 'flex') sFit(); }).observe(shWrap);
         document.getElementById('sh-back-btn').addEventListener('click', closeShooter);
         shChannel.addEventListener('change', () => { if (G.running) sJoin(parseInt(shChannel.value, 10) || 1); });
 
