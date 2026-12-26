@@ -1,0 +1,21 @@
+        /* 槍戰（全螢幕） */
+        #shooter-entry { background:#fdecea; border-left:4px solid #c0392b; }
+        #shooter-window { display:none; flex-direction:column; position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; z-index:16; background:#02040a; color:#fff; }
+        #shooter-window .chat-header { background:#0a0f1d; padding:10px 12px; gap:6px; }
+        #shooter-window select { padding:4px; border-radius:5px; background:#1e293b; color:#7dd3fc; border:1px solid #334155; }
+        .sh-btn { background:#0e7490; color:#fff; border:none; padding:5px 9px; border-radius:5px; font-size:12px; font-weight:bold; cursor:pointer; white-space:nowrap; }
+        .sh-btn.red { background:#b91c1c; }
+        #sh-wrap { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#02040a; }
+        #shooter-canvas { background:#050811; cursor:crosshair; touch-action:none; display:block; }
+        #sh-weapons { display:flex; gap:4px; padding:6px; background:#0a0f1d; flex-shrink:0; }
+        #sh-weapons button { flex:1; padding:8px 2px; background:#1e293b; color:#cbd5e1; border:1px solid #334155; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+        #sh-weapons button img { height:20px; max-width:100%; object-fit:contain; image-rendering:pixelated; pointer-events:none; }
+        #sh-weapons button.active { border-color:#00e5ff; color:#00e5ff; background:#0c2a36; }
+        .sh-overlay { display:none; position:absolute; inset:0; background:rgba(2,4,10,.94); z-index:5; flex-direction:column; padding:14px; overflow-y:auto; }
+        .sh-overlay h3 { text-align:center; margin-bottom:10px; color:#38bdf8; }
+        .sh-item { display:flex; justify-content:space-between; align-items:center; padding:9px 10px; margin-bottom:6px; background:#0f172a; border:1px solid #1e293b; border-radius:8px; font-size:13px; }
+        .sh-item button { background:#0e7490; color:#fff; border:none; padding:6px 10px; border-radius:5px; cursor:pointer; font-weight:bold; font-size:12px; }
+        .sh-item button:disabled { background:#334155; color:#64748b; cursor:not-allowed; }
+        .sh-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+        .sh-grid button { background:#1e293b; color:#fbbf24; border:1px solid #334155; padding:10px 4px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:12px; }
+
