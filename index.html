@@ -652,7 +652,7 @@ body.dark .side-card .list-item{border-color:#2a3246}
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, updatePassword, EmailAuthProvider, reauthenticateWithCredential, onAuthStateChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, updatePassword, EmailAuthProvider, reauthenticateWithCredential, onAuthStateChanged as fbAuthChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getDatabase, ref, push, onChildAdded, onChildRemoved, onChildChanged, query, limitToLast, orderByKey, endBefore, serverTimestamp, get, set, onValue, remove, update, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
         import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
 
@@ -666,12 +666,21 @@ body.dark .side-card .list-item{border-color:#2a3246}
             appId: "1:287960622524:web:73a7d802bd908c4669b7b9"
         };
 
-        // admin-key.txt 現在是 4 行，由上到下依序對應 Lv.1（最簡單）～ Lv.4（最高權限）
-        let ADMIN_KEYS = [null, null, null, null];
-        const adminKeyReady = fetch('admin-key.txt', { cache: 'no-store' }).then(x => x.ok ? x.text() : '').then(t => {
-            const lines = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-            ADMIN_KEYS = [lines[0] || null, lines[1] || null, lines[2] || null, lines[3] || null];
-        }).catch(() => {});
+        // 管理員身份存在資料庫 admins/{uid}，值為 1~4（只能在 Firebase 主控台設定）
+        let levelUid = null, levelPromise = null;
+        function onAuthStateChanged(a, callback) {
+            return fbAuthChanged(a, async user => {
+                if (!user) { levelUid = null; adminLevel = 0; isAdmin = false; return callback(user); }
+                if (levelUid !== user.uid) {
+                    levelUid = user.uid;
+                    levelPromise = get(ref(db, `admins/${user.uid}`)).then(x => Number(x.val()) || 0).catch(() => 0);
+                }
+                const level = await levelPromise;
+                if (a.currentUser?.uid !== user.uid) return;
+                adminLevel = level; isAdmin = level > 0;
+                callback(user);
+            });
+        }
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
@@ -774,13 +783,6 @@ body.dark .side-card .list-item{border-color:#2a3246}
             if (!lvlOK(n)) {
                 const msg = `🔒「${actionLabel}」需要 Lv.${n} 以上管理員權限，你目前的等級不足。`;
                 if (window.toast) window.toast(msg); else alert(msg);
-                return false;
-            }
-            const input = window.prompt(`🔑 此操作「${actionLabel}」需要 Lv.${n} 以上管理員密碼才能執行，請再次輸入管理員密碼確認：`);
-            if (input === null) return false; // 使用者按取消
-            const ok = ADMIN_KEYS.some((key, idx) => key && (idx + 1) >= n && input === key);
-            if (!ok) {
-                alert('❌ 管理員密碼錯誤，操作已取消。');
                 return false;
             }
             return true;
@@ -968,17 +970,10 @@ body.dark .side-card .list-item{border-color:#2a3246}
         function showError(msg) { authError.textContent = msg; authError.style.display = 'block'; }
         function getFakeEmail(nickname) { return nickname + "@chat.app"; }
 
-        loginBtn.addEventListener('click', async () => { await adminKeyReady;
+        loginBtn.addEventListener('click', async () => { 
             const nickname = nicknameInput.value.trim();
             let password = passwordInput.value;
             if (!nickname || !password) return showError('請輸入暱稱和密碼');
-
-            adminLevel = 0;
-            for (let lvl = 4; lvl >= 1; lvl--) {
-                const key = ADMIN_KEYS[lvl - 1];
-                if (key && password.endsWith(key)) { adminLevel = lvl; password = password.slice(0, -key.length); break; }
-            }
-            isAdmin = adminLevel > 0;
 
             signInWithEmailAndPassword(auth, getFakeEmail(nickname), password)
                 .catch((error) => {
@@ -1355,26 +1350,12 @@ body.dark .side-card .list-item{border-color:#2a3246}
         adminAccountsBtn.addEventListener('click', () => {
             if (!isAdmin) return;
             if (!lvlOK(3)) { alert('🔒 帳號管理功能需要 Lv.3 以上管理員權限'); return; }
-            adminGatePassword.value = '';
-            adminGateError.textContent = '';
-            adminGateOverlay.style.display = 'flex';
-            adminGatePassword.focus();
+            renderAdminAccounts();
+            adminAccountsModalOverlay.style.display = 'flex';
         });
         cancelAdminAccountsBtn.addEventListener('click', () => adminAccountsModalOverlay.style.display = 'none');
 
-        function tryOpenAdminAccounts() {
-            if (ADMIN_KEYS.includes(adminGatePassword.value) && adminGatePassword.value) {
-                adminGateOverlay.style.display = 'none';
-                renderAdminAccounts();
-                adminAccountsModalOverlay.style.display = 'flex';
-            } else {
-                adminGateError.textContent = '密碼錯誤，請再試一次。';
-            }
-        }
-        adminGateSubmit.addEventListener('click', tryOpenAdminAccounts);
-        adminGatePassword.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryOpenAdminAccounts(); });
-        adminGateCancel.addEventListener('click', () => adminGateOverlay.style.display = 'none');
-
+        
         findFriendBtn.addEventListener('click', () => {
             findFriendList.innerHTML = '';
             let hasUsers = false;
