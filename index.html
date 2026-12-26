@@ -4211,7 +4211,7 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
             onAuthStateChanged(auth, user => { if (!user) cClose(); });
         })();
     
-// ===== 聊天室壁紙（自己選的背景預設只有自己看得到；在好友聊天室可送出邀請，雙方同意後共用）=====
+// ===== 聊天室壁紙（自己選的背景預設只有自己看得到；在好友聊天室可送出邀請，雙方同意後共用，照片共用是存進 Realtime Database）=====
         (function () {
             const WALL_PRESETS = [
                 { id: 'default', label: '預設', css: '' },
@@ -4221,6 +4221,7 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
                 { id: 'sunset', css: 'linear-gradient(160deg,#ffd9a0,#ff9fb0)' },
                 { id: 'night',  css: 'linear-gradient(160deg,#0f1b2d,#1b2a44)' }
             ];
+            const WALL_IMG_MAX = 350000; // 共用與本機皆用此上限，避免資料庫塞進過大字串
 
             const st = document.createElement('style');
             st.textContent = `
@@ -4239,7 +4240,7 @@ aButton.onclick=async()=>{if(!isAdmin||!myUid)return;if(!(await confirmAdminPass
 #wall-shared-note{font-size:11px;color:#888;margin-top:6px;line-height:1.5}
 #wr-overlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.5);z-index:42;justify-content:center;align-items:center}
 #wr-overlay .wr-box{background:#fff;border-radius:10px;padding:20px;width:90%;max-width:320px;box-sizing:border-box;text-align:center}
-#wr-overlay .wr-preview{height:56px;border-radius:8px;margin:10px 0 16px;border:1px solid #ddd}
+#wr-overlay .wr-preview{height:72px;border-radius:8px;margin:10px 0 16px;border:1px solid #ddd;background-size:cover;background-position:center}
 #wr-overlay .wr-btns{display:flex;gap:8px}
 #wr-overlay .wr-btns button{flex:1;padding:10px;border:0;border-radius:8px;cursor:pointer;font-size:13px}
 body.dark #wall-panel{background:#1f2636;color:#e5e9f0}
@@ -4299,13 +4300,13 @@ body.dark #wr-overlay .wr-box{background:#1f2636;color:#e5e9f0}`;
             function isFriendChat() { return typeof currentChat !== 'undefined' && currentChat && currentChat.type === 'friend' && currentChat.otherUid; }
             function wallKey() { const r = roomId(); return (r && typeof myUid !== 'undefined' && myUid) ? `wallpaper_${myUid}_${r}` : null; }
             function readWall() { const k = wallKey(); if (!k) return null; try { return localStorage.getItem(k); } catch (e) { return null; } }
+            function cssToBg(v) { return v && v.startsWith('data:image') ? `url("${v}") center/cover no-repeat fixed` : (v || ''); }
 
             function applyWallpaper() {
                 const md = document.getElementById('messages');
                 if (!md) return;
                 const v = readWall() || sharedWall || null;
-                if (!v) { md.style.background = ''; return; }
-                md.style.background = v.startsWith('data:image') ? `url("${v}") center/cover no-repeat fixed` : v;
+                md.style.background = v ? cssToBg(v) : '';
             }
 
             function setWallpaper(v) {
@@ -4331,7 +4332,8 @@ body.dark #wr-overlay .wr-box{background:#1f2636;color:#e5e9f0}`;
             async function sendWallRequest(css) {
                 if (!isFriendChat() || typeof myUid === 'undefined' || !myUid) return;
                 if (css === undefined) { if (window.toast) toast('請先選一個背景再送出邀請'); return; }
-                if (typeof css === 'string' && css.startsWith('data:image')) { if (window.toast) toast('圖片背景無法套用給雙方，請選擇顏色'); return; }
+                const isImg = typeof css === 'string' && css.startsWith('data:image');
+                if (isImg && !confirm('圖片背景會直接存進雲端資料庫，雙方以後每次打開這個聊天室都需要重新下載這張圖片，確定要送出邀請嗎？')) return;
                 try {
                     await set(ref(db, `users/${currentChat.otherUid}/notifications/wallpaperRequest/${myUid}`), {
                         roomId: currentChat.id, css: css || '', requesterName: (typeof myNickname !== 'undefined' ? myNickname : '朋友')
@@ -4377,8 +4379,8 @@ body.dark #wr-overlay .wr-box{background:#1f2636;color:#e5e9f0}`;
                     sharedSection.style.display = '';
                     sharedSection.querySelector('#wall-unshare-btn').style.display = sharedWall !== null ? 'block' : 'none';
                     sharedSection.querySelector('#wall-shared-note').textContent = sharedWall !== null
-                        ? '目前雙方共用背景生效中（若你自己另外選了顏色，只有你會看到自己選的）'
-                        : '尚未套用共用背景';
+                        ? '目前雙方共用背景生效中（若你自己另外選了顏色/圖片，只有你會看到自己選的）'
+                        : '尚未套用共用背景（顏色或照片都可以送出邀請）';
                 } else if (sharedSection) {
                     sharedSection.style.display = 'none';
                 }
@@ -4386,15 +4388,17 @@ body.dark #wr-overlay .wr-box{background:#1f2636;color:#e5e9f0}`;
 
             async function compressWallpaper(file) {
                 const bmp = await createImageBitmap(file);
-                const max = 1000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-                const c = document.createElement('canvas');
-                c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-                c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-                for (const q of [0.6, 0.45, 0.3]) {
-                    const url = c.toDataURL('image/jpeg', q);
-                    if (url.length < 900000) return url;
+                for (const max of [1000, 720, 480]) {
+                    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+                    for (const q of [0.6, 0.45, 0.3, 0.2]) {
+                        const url = c.toDataURL('image/jpeg', q);
+                        if (url.length < WALL_IMG_MAX) return url;
+                    }
                 }
-                throw new Error('圖片太大，請換一張較小的圖');
+                throw new Error('圖片太大，請換一張較小、較簡單的圖片');
             }
 
             wallBtn.onclick = (e) => {
@@ -4421,8 +4425,10 @@ body.dark #wr-overlay .wr-box{background:#1f2636;color:#e5e9f0}`;
                     if (snoozedWallReq.has(requesterUid)) continue;
                     if (!data || !data.roomId) { remove(ref(db, `users/${myUid}/notifications/wallpaperRequest/${requesterUid}`)).catch(() => {}); continue; }
                     activeWallReq = { uid: requesterUid, roomId: data.roomId, css: data.css || '', name: data.requesterName || '朋友' };
-                    document.getElementById('wr-text').textContent = `「${activeWallReq.name}」想把你們的聊天室背景換成下面這個，你要同意嗎？`;
-                    document.getElementById('wr-preview').style.background = activeWallReq.css || '#eee';
+                    const isImg = activeWallReq.css.startsWith('data:image');
+                    document.getElementById('wr-text').textContent = `「${activeWallReq.name}」想把你們的聊天室背景換成${isImg ? '下面這張照片' : '下面這個顏色'}，你要同意嗎？`;
+                    document.getElementById('wr-preview').style.background = isImg ? '#eee' : (activeWallReq.css || '#eee');
+                    document.getElementById('wr-preview').style.backgroundImage = isImg ? `url("${activeWallReq.css}")` : '';
                     wrOverlay.style.display = 'flex';
                     return;
                 }
